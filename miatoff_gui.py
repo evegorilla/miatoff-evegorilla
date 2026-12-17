@@ -232,7 +232,10 @@ class App(tk.Tk):
         self.scrollers[key] = scroller
         body = tk.Frame(scroller.inner, bg=BG, padx=30, pady=26)
         body.pack(fill="both", expand=True)
-        tk.Label(body, text=t(title), bg=BG, fg=INK, font=TITLE, anchor="w").pack(fill="x")
+        head = tk.Frame(body, bg=BG)
+        head.pack(fill="x")
+        tk.Label(head, text=t(title), bg=BG, fg=INK, font=TITLE, anchor="w").pack(side="left")
+        tk.Label(head, text=app_version(), bg=BG, fg=FAINT, font=SMALL, anchor="e").pack(side="right", pady=(10, 0))
         WrapLabel(body, text=t(subtitle), bg=BG, fg=MUTED, font=BODY).pack(fill="x", pady=(2, 16))
         return body
 
