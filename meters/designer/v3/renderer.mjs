@@ -348,9 +348,9 @@ export function renderWidget(c, w, m, state, { measureOnly = false } = {}) {
       n === null ? 0 : Math.max(0, Math.min(1, (n - r.min) / (r.max - r.min))),
     // Where the session's highest reading sits on the same scale, for the peak marker (null: none to show).
     peakAt = (() => {
-      // mpg is the reciprocal of L/100km: its highest reading is the lowest positive native one.
+      // mpg and km/L are reciprocals of L/100km: their highest reading is the lowest positive native one.
       const p = !w.peakHold || !w.signal ? null
-          : w.signal === "consumption" && r.unit.startsWith("mpg") ? state.lows?.consumption : state.peaks?.[w.signal],
+          : w.signal === "consumption" && (r.unit.startsWith("mpg") || r.unit === "km/L") ? state.lows?.consumption : state.peaks?.[w.signal],
         v = Number.isFinite(p) ? toUnit(p, w.signal, r.unit) : null;
       return v === null ? null : Math.max(0, Math.min(1, (v - r.min) / (r.max - r.min)));
     })();

@@ -388,7 +388,7 @@ export const PRESETS = [
     generation: "ND1", engine: "2.0", transmission: "manual",
     bodies: ["roadster", "RF"],
     years: [2015, 2018],
-    markets: ["EU", "UK", "US", "JP"],
+    markets: ["EU", "UK", "US", "JP", "KR"],
     rpm: { limit: 6800 },
     ratios: [5.087, 2.991, 2.035, 1.594, 1.286, 1.0],
     finalDrive: 2.866,
@@ -453,7 +453,7 @@ export const PRESETS = [
     generation: "ND2", engine: "2.0", transmission: "manual",
     bodies: ["roadster", "RF"],
     years: [2018, 2023],
-    markets: ["EU", "UK", "US", "JP"],
+    markets: ["EU", "UK", "US", "JP", "KR"],
     rpm: { limit: 7500 },
     ratios: [5.087, 2.991, 2.035, 1.594, 1.286, 1.0],
     finalDrive: 2.866,
@@ -475,7 +475,7 @@ export const PRESETS = [
     generation: "ND2", engine: "2.0", transmission: "automatic",
     bodies: ["roadster", "RF"],
     years: [2018, 2023],
-    markets: ["EU", "UK", "US", "JP"],
+    markets: ["EU", "UK", "US", "JP", "KR"],
     rpm: { limit: 7500 },
     ratios: [3.538, 2.06, 1.404, 1.0, 0.713, 0.582],
     finalDrive: 3.583,
@@ -802,5 +802,6 @@ export const MARKET_UNITS = {
   JP: { speed: "km/h", distance: "km", temperature: "C", power: "PS", torque: "Nm", consumption: "L/100km" },
   AU: { speed: "km/h", distance: "km", temperature: "C", power: "kW", torque: "Nm", consumption: "L/100km" },
   AS: { speed: "km/h", distance: "km", temperature: "C", power: "PS", torque: "Nm", consumption: "L/100km" },
+  KR: { speed: "km/h", distance: "km", temperature: "C", power: "PS", torque: "Nm", consumption: "km/L" },
 };
 export const MARKETS = Object.keys(MARKET_UNITS);

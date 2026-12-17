@@ -191,7 +191,7 @@ export class Simulator {
       for (const [key, value] of Object.entries(values))
         if (Number.isFinite(value) && !(value <= (this.peaks[key] ?? -Infinity)))
           this.peaks[key] = value;
-      // Consumption in mpg is the reciprocal of L/100km, so its best reading is the lowest positive native one.
+      // Consumption in mpg/km/L is the reciprocal of L/100km, so its best reading is the lowest positive native one.
       if (Number.isFinite(values.consumption) && values.consumption > 0 && !(values.consumption >= (this.lows.consumption ?? Infinity)))
         this.lows.consumption = values.consumption;
     }

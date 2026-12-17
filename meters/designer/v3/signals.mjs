@@ -43,7 +43,7 @@ export const unitChoices = {
   temperature: ["C", "F"],
   power: ["PS", "hp", "kW"],
   torque: ["Nm", "lb-ft"],
-  consumption: ["L/100km", "mpg UK", "mpg US"],
+  consumption: ["L/100km", "km/L", "mpg UK", "mpg US"],
 };
 export function vehicle() {
   return {
@@ -99,6 +99,7 @@ export function toUnit(n, signal, unit) {
   if (unit === "hp") return n * 0.9863200706;
   if (unit === "kW") return n * 0.73549875;
   if (unit === "lb-ft") return n * 0.7375621493;
+  if (unit === "km/L") return n > 0 ? 100 / n : null;
   if (unit.startsWith("mpg"))
     return n > 0 ? (unit === "mpg UK" ? 282.480936 : 235.214583) / n : null;
   return n;
@@ -110,6 +111,7 @@ export function fromUnit(n, signal, unit) {
   if (unit === "hp") return n / 0.9863200706;
   if (unit === "kW") return n / 0.73549875;
   if (unit === "lb-ft") return n / 0.7375621493;
+  if (unit === "km/L") return n > 0 ? 100 / n : null;
   if (unit.startsWith("mpg"))
     return n > 0 ? (unit === "mpg UK" ? 282.480936 : 235.214583) / n : null;
   return n;
@@ -123,6 +125,8 @@ export function range(w, v) {
     max = w.signal === "rpm" ? v.rpm.max : d.max;
   if (w.signal === "consumption" && unit.startsWith("mpg"))
     return { min: 0, max: 80, unit };
+  if (w.signal === "consumption" && unit === "km/L")
+    return { min: 0, max: 30, unit };
   if (w.signal === "speed" && unit === "mph") return { min: 0, max: 160, unit };
   return {
     min: toUnit(min, w.signal, unit),

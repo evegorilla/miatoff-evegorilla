@@ -386,7 +386,7 @@ export function warningPresentation(w, vehicle) {
       ? w.warning.threshold
       : (d?.threshold ?? (signal === "rpm" ? vehicle.rpm.amber : d?.max * 0.9)),
     direction = custom ? w.warning.direction : (d?.direction ?? "above");
-  if (unit.startsWith("mpg"))
+  if ((unit.startsWith("mpg") || unit === "km/L"))
     direction = direction === "above" ? "below" : "above";
   return { unit, threshold: toUnit(threshold, signal, unit), direction };
 }
@@ -398,7 +398,7 @@ export function setWarningPresentation(w, vehicle, value, direction) {
   w.warning = {
     mode: "custom",
     threshold,
-    direction: unit.startsWith("mpg")
+    direction: (unit.startsWith("mpg") || unit === "km/L")
       ? direction === "above"
         ? "below"
         : "above"
