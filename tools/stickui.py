@@ -4,6 +4,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 """
 import sys
 import tkinter as tk
+
+from i18n import t
 from tkinter import font as tkfont, ttk
 
 # The palette of the Meters Designer (meters/designer/studio-v3.css), so the two feel like one product.
@@ -207,7 +209,7 @@ class Collapsible(tk.Frame):
 
     def __init__(self, parent, title: str, background=CARD):
         super().__init__(parent, bg=background)
-        self.title, self.open = title, False
+        self.title, self.open = t(title), False
         self.toggle_button = ttk.Button(self, style="Link.TButton", command=self.toggle)
         self.toggle_button.pack(anchor="w")
         self.body = tk.Frame(self, bg=background)
