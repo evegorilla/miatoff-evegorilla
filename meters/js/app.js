@@ -219,7 +219,7 @@
     }
 
     // ================================================================== tires (TPMS bridge)
-    // Pressure (bar, big) and temperature (°C, under it) per sensor 1-4 from the CPDAY10 bridge
+    // Pressure (psi, big; bridge sends bar) and temperature (°C, under it) per sensor 1-4 from the CPDAY10 bridge
     // (bridge/ in this repo). Without the bridge the tiles show '--'. Sensor-to-wheel mapping is
     // unverified, so the labels stay TIRE 1-4 until it is checked in the car (bridge/README.md).
     function tiresPage() {
@@ -228,7 +228,8 @@
         for (i = 0; i < 4; i++) {
             tiles.push({ p: 'tireP' + (i + 1), t: 'tireT' + (i + 1),
                 tile: new G.Tile({ x: 16 + (i % 2) * (w + 12), y: 14 + Math.floor(i / 2) * (h + 12),
-                    w: w, h: h, label: 'TIRE ' + (i + 1), unit: 'bar', dec: 2, color: pressCol, span: 0.2 }) });
+                    w: w, h: h, label: 'TIRE ' + (i + 1), unit: 'psi', dec: 1, color: pressCol, span: 3,
+                    format: function (bar) { return fmt(bar * 14.5038, 1); } }) });
         }
         return {
             name: 'TIRES',
