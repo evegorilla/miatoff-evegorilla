@@ -13,7 +13,9 @@ tested on the MX-5; it never looks at the model, only at the firmware and the fi
 Korean fork build of v1.0.5-rc.1 (evegorilla/miatoff-evegorilla). The PC app's guided window is translated into
 Korean (`--lang ko` / `MIATOFF_LANG=ko`, auto-detected from the system language; English fallback), and README.ko.md
 is included. In-car dialog text, the Meters Designer and logs stay English; tweak, installer and hash safety logic
-are unchanged from v1.0.5-rc.1. Not tested in a car yet. Windows: if SmartScreen says it protected your PC, choose
+are unchanged from v1.0.5-rc.1. Meters trip distance and average consumption scales are fixed from in-car
+readings (trip raw is 10 m units, consumption raw is 0.1 L/100km units; they showed 162 km / 91.0 L/100km for
+1.6 km / 9.1 L/100km). Not tested in a car yet beyond that reading. Windows: if SmartScreen says it protected your PC, choose
 **More info**, then **Run anyway**.
 
 ## v1.0.5-rc.1
