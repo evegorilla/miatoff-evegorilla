@@ -8,6 +8,14 @@ tested on the MX-5; it never looks at the model, only at the firmware and the fi
 
 ## Unreleased
 
+## v1.0.5-rc.1-ko.1
+
+Korean fork build of v1.0.5-rc.1 (evegorilla/miatoff-evegorilla). The PC app's guided window is translated into
+Korean (`--lang ko` / `MIATOFF_LANG=ko`, auto-detected from the system language; English fallback), and README.ko.md
+is included. In-car dialog text, the Meters Designer and logs stay English; tweak, installer and hash safety logic
+are unchanged from v1.0.5-rc.1. Not tested in a car yet. Windows: if SmartScreen says it protected your PC, choose
+**More info**, then **Run anyway**.
+
 ## v1.0.5-rc.1
 
 Pre-release: a clock and stopwatch instrument for Meters, a no-caption choice for bigger instruments, car outline colours
