@@ -37,7 +37,7 @@ VARIANTS = {
 UNITS = {
     "speed": ["km/h", "mph"], "rpm": ["rpm"], "gear": [""],
     "coolant": ["°C", "°F"], "iat": ["°C", "°F"], "outside": ["°C", "°F"],
-    "fuel": ["%"], "trip": ["km", "mi"], "consumption": ["L/100km", "mpg UK", "mpg US"],
+    "fuel": ["%"], "trip": ["km", "mi"], "consumption": ["L/100km", "km/L", "mpg UK", "mpg US"],
     "gLat": ["g"], "gLong": ["g"], "throttle": ["%"], "power": ["PS", "hp", "kW"],
     "torque": ["Nm", "lb-ft"],
 }
