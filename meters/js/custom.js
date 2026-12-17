@@ -96,6 +96,7 @@
         if (w.scale.mode === 'custom') return { unit: w.scale.unit, min: w.scale.min, max: w.scale.max };
         max = w.signal === 'rpm' ? v.rpm.max : d.max;
         if (w.signal === 'consumption' && unit.indexOf('mpg') === 0) return { min: 0, max: 80, unit: unit };
+        if (w.signal === 'consumption' && unit === 'km/L') return { min: 0, max: 30, unit: unit };
         if (w.signal === 'speed' && unit === 'mph') return { min: 0, max: 160, unit: unit };
         return { min: toUnit(d.min, w.signal, unit), max: toUnit(max, w.signal, unit), unit: unit };
     }
@@ -1033,8 +1034,8 @@
     function peakRatio(o, state) {
         var w = o.w, r = o.range, p, n;
         if (!w.peakHold || !w.signal) return null;
-        // mpg is the reciprocal of L/100km: its highest reading is the lowest positive native one.
-        p = w.signal === 'consumption' && r.unit.indexOf('mpg') === 0 ? (state.lows || {}).consumption : (state.peaks || {})[w.signal];
+        // mpg and km/L are reciprocals of L/100km: their highest reading is the lowest positive native one.
+        p = w.signal === 'consumption' && (r.unit.indexOf('mpg') === 0 || r.unit === 'km/L') ? (state.lows || {}).consumption : (state.peaks || {})[w.signal];
         if (p === undefined || p === null || !isFinite(p)) return null;
         n = toUnit(p, w.signal, r.unit);
         return n === null ? null : clamp((n - r.min) / (r.max - r.min), 0, 1);

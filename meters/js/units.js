@@ -8,7 +8,7 @@
     var METRIC = { speed: 'km/h', distance: 'km', temperature: 'C', power: 'PS', torque: 'Nm', consumption: 'L/100km' };
 
     function finite(n) { return typeof n === 'number' && isFinite(n); }
-    // Canonical -> display unit, or back. mpg is the reciprocal of L/100km, so 0 has no value.
+    // Canonical -> display unit, or back. mpg and km/L are reciprocals of L/100km, so 0 has no value.
     function convert(n, unit, back) {
         if (!finite(n)) return null;
         if (unit === 'mph' || unit === 'mi') return back ? n / 0.621371192237334 : n * 0.621371192237334;
@@ -16,6 +16,7 @@
         if (unit === 'hp') return back ? n / 0.9863200706 : n * 0.9863200706;
         if (unit === 'kW') return back ? n / 0.73549875 : n * 0.73549875;
         if (unit === 'lb-ft') return back ? n / 0.7375621493 : n * 0.7375621493;
+        if (unit === 'km/L') return n > 0 ? 100 / n : null;
         if (unit.indexOf('mpg') === 0) return n > 0 ? (unit === 'mpg UK' ? 282.480936 : 235.214583) / n : null;
         return n;
     }
