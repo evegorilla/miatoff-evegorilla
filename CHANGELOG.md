@@ -8,6 +8,15 @@ tested on the MX-5; it never looks at the model, only at the firmware and the fi
 
 ## Unreleased
 
+## v1.0.5-rc.1-ko.2
+
+Korean fork build. Everything in v1.0.5-rc.1-ko.1, plus a TIRES page in the STREET Meters set showing tire
+pressure (psi) and temperature per sensor from the CPDAY10 TPMS bridge app (`bridge/`, APK attached to the
+release; OBDLink MX+ over Bluetooth, values served over the phone hotspot). The CYBERPUNK and 2077 headers now
+read MIATOFF, and the 2077 header shows the release version. Sensor-to-wheel mapping and the temperature
+scaling are unverified; not tested in a car yet. Windows: if SmartScreen says it protected your PC, choose
+**More info**, then **Run anyway**.
+
 ## v1.0.5-rc.1-ko.1
 
 Korean fork build of v1.0.5-rc.1 (evegorilla/miatoff-evegorilla). The PC app's guided window is translated into
