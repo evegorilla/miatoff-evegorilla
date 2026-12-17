@@ -16,6 +16,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import kits  # noqa: E402
 
 VERSION = os.environ.get("MIATOFF_VERSION", "dev")
+if VERSION == "dev" and (ROOT / "VERSION").is_file():
+    VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip() or VERSION
 version_file = Path(workpath) / "VERSION"
 version_file.parent.mkdir(parents=True, exist_ok=True)
 version_file.write_text(VERSION + "\n", encoding="utf-8")
