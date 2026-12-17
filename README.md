@@ -18,6 +18,20 @@ Mazda6, CX-3, CX-5, CX-8, CX-9) and the Fiat / Abarth 124 Spider, for selected m
 > ⚠️ Modifying a head unit can leave it unusable and is not covered by Mazda's warranty. You use this at your own risk.
 > Read [Is it safe?](#is-it-safe) first.
 
+## Screenshots
+
+The PC builder in Korean (this fork), and Meters / Home screens in the car (simulator values):
+
+![PC builder, Korean UI](img/korean-ui.png)
+
+| Meters DRIVE | Meters INFO |
+|---|---|
+| ![Meters DRIVE](img/meters-drive.png) | ![Meters INFO](img/meters-info.png) |
+| **Meters TIRES (TPMS bridge)** | **Meters 2077** |
+| ![Meters TIRES](img/meters-tires.png) | ![Meters 2077](img/meters-2077.png) |
+
+![Home menu 2077](img/home-2077.png)
+
 ## What you can do
 
 | Tweak | What it does |
