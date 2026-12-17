@@ -27,14 +27,14 @@ function value(n,signal,vehicle) {
 }
 function canonical(n,signal,vehicle) {
  const zero=value(0,signal,vehicle).n,one=value(1,signal,vehicle).n;
- if(signal==='consumption'&&vehicle.units.consumption!=='L/100km')return n>0?(vehicle.units.consumption==='mpg UK'?282.480936:235.214583)/n:null;
+ if(signal==='consumption'&&vehicle.units.consumption!=='L/100km')return n>0?(vehicle.units.consumption==='km/L'?100:vehicle.units.consumption==='mpg UK'?282.480936:235.214583)/n:null;
  return (n-zero)/(one-zero);
 }
 function config(signal,vehicle) {
  const d=Object.assign({},definitions[signal]);
  if(signal==='rpm'){d.max=vehicle.rpm.max;d.ticks=Math.max(1,Math.min(16,Math.round(d.max/1000)));}
  if(signal==='speed'&&vehicle.units.speed==='mph'){d.max=canonical(160,signal,vehicle);d.ticks=8;}
- if(signal==='consumption'&&vehicle.units.consumption!=='L/100km'){d.min=0;d.max=80;d.displayRange=true;d.ticks=8;}
+ if(signal==='consumption'&&vehicle.units.consumption!=='L/100km'){d.min=0;d.max=vehicle.units.consumption==='km/L'?30:80;d.displayRange=true;d.ticks=8;}
  return d;
 }
 function bind(w,signal,vehicle) {
@@ -43,7 +43,7 @@ function bind(w,signal,vehicle) {
 }
 function range(w,vehicle) {
  const d=w.autoScale?config(w.signal,vehicle):w;
- // Range for consumption in mpg is defined in display units because conversion is reciprocal.
+ // Range for consumption in mpg/km/L is defined in display units because conversion is reciprocal.
  if(d.displayRange)return {min:d.min,max:d.max};
  const a=value(d.min,w.signal,vehicle).n,b=value(d.max,w.signal,vehicle).n;
  if(a===null||b===null)return {min:0,max:80};return {min:Math.min(a,b),max:Math.max(a,b)};
