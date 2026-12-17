@@ -15,7 +15,8 @@ Korean (`--lang ko` / `MIATOFF_LANG=ko`, auto-detected from the system language;
 is included. In-car dialog text, the Meters Designer and logs stay English; tweak, installer and hash safety logic
 are unchanged from v1.0.5-rc.1. Meters trip distance and average consumption scales are fixed from in-car
 readings (trip raw is 10 m units, consumption raw is 0.1 L/100km units; they showed 162 km / 91.0 L/100km for
-1.6 km / 9.1 L/100km). Not tested in a car yet beyond that reading. Windows: if SmartScreen says it protected your PC, choose
+1.6 km / 9.1 L/100km). km/L is added as a consumption display unit, with a Korea market preset in the Meters
+Designer car setup defaulting to it. Not tested in a car yet beyond that reading. Windows: if SmartScreen says it protected your PC, choose
 **More info**, then **Run anyway**.
 
 ## v1.0.5-rc.1
