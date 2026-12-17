@@ -150,6 +150,9 @@ def make_fixture(work: Path):
           '[ -n "$MO_SMDB_SLEEP" ] && sleep "$MO_SMDB_SLEEP"\n'
           'case "$2" in vdm_vdt_current_data) cat "$MO_DATA/cvd.txt" ;; vdm) cat "$MO_DATA/vdm.txt" ;; esac\n'
           'echo "done $2" >> "$MO_DATA/smdb.log"\n', 0o755)
+    # wget: the CPDAY10 TPMS bridge answer, with junk lines that must be filtered out.
+    write(work / "bin/wget",
+          '#!/bin/sh\nprintf "TireP1=2.31\\nTireP2=2.29\\nTireT1=24\\nVehicleSpeed=99999\\nLiveSeq=7\\n"\n', 0o755)
     shutil.copy(SCRIPT, work / "miatoff-collector.sh")
     (work / "out").mkdir()
 
@@ -158,7 +161,7 @@ def start(work: Path, oneshot: bool, smdb_sleep: str = "", slow_s: str = "10", m
           restart_s: str = "2"):
     env = {"MO_OUT_DIR": "W/out", "MO_DBUS_MONITOR": "W/bin/" + monitor, "MO_RESTART_S": restart_s, "MO_SMDB_READ": "W/bin/smdb-read",
            "MO_DATA": "W/data", "MO_ONESHOT": "1" if oneshot else "0", "MO_SMDB_SLEEP": smdb_sleep,
-           "MO_SLOW_S": slow_s}
+           "MO_SLOW_S": slow_s, "MO_WGET": "W/bin/wget", "MO_TPMS_URL": "http://bridge/live.txt"}
     if DOCKER_IMAGE:
         env = {k: v.replace("W/", "/w/") for k, v in env.items()}
         args = ["docker", "run", "--rm", "--name", f"mo-collector-{work.name}", "-v", f"{work}:/w"]
@@ -228,13 +231,16 @@ def main():
         check("WheelSpeed1" in live and "WheelSpeed4" in live and "WheelSpeedSeq" in live, "four wheel speeds parsed")
         extra = set(live) - set(fast) - {"LiveSeq", "EngClnt_Te_Actl", "DR_IntakeAirTemp", "Out-CarTemperature",
                                          "YawRate", "BrakePressure", "FuelGaugePosition", "DR_Slope",
-                                         "PID_Drv1Dstnc_curr", "Drv1AvlFuelE"}
+                                         "PID_Drv1Dstnc_curr", "Drv1AvlFuelE", "TireP1", "TireP2", "TireT1"}
         check(not extra, f"nothing from other interfaces, diagnostics or NMEA ({sorted(extra)[:6]})")
         check(not any("Diag" in k or "DTC" in k or "PASCD" in k for k in live), "no diagnostics in the output")
         cvd = dict((m.group(1), m.group(2)) for m in re.finditer(r"^(\S+) \(\w+, \d+\): (\S+)$", cvd_text(), re.M))
         slow_ok = all(live.get(k) == cvd.get(k) for k in ("EngClnt_Te_Actl", "YawRate", "BrakePressure", "FuelGaugePosition"))
         check(slow_ok, f"slow smdb fields included ({[(k, live.get(k), cvd.get(k)) for k in ('EngClnt_Te_Actl', 'YawRate')]})")
         check(live.get("PID_Drv1Dstnc_curr") == "26" and live.get("Drv1AvlFuelE") == "37", "vdm trip fields included")
+        check(live.get("TireP1") == "2.31" and live.get("TireT1") == "24"
+              and live.get("VehicleSpeed") != "99999",
+              "TPMS bridge fields merged, other bridge lines filtered out")
         check("SteeringWheel" not in live and "SvdFuelRate" not in live, "only the wanted smdb fields")
         check(int(live.get("LiveSeq", "0")) >= 1, f"LiveSeq counts the writes ({live.get('LiveSeq')})")
         check(bool(lines) and lines[-1].startswith("LiveSeq=") and WHOLE.search((work / "out/live.txt").read_text()),
