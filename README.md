@@ -1,5 +1,7 @@
 # MiatOff
 
+[한국어 안내](README.ko.md) — the PC builder can run in Korean: `python miatoff_gui.py --lang ko`.
+
 Open-source tweaks for the Mazda Connect infotainment in the **Mazda MX-5 (ND)**. You build a USB stick on your PC,
 plug it into the car, and choose what to install. Every change can be undone, and the tool checks your car first and
 refuses to touch anything it does not recognise.

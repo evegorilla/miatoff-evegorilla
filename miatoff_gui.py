@@ -37,6 +37,7 @@ import stickui  # noqa: E402
 from stickui import BAD, BG, BODY, BOLD, CARD, FAINT, HEADING, INK, LINE, MONO, MUTED, OK, RAIL, RAISED, SMALL, SMALL_BOLD, TITLE, WARN, WARN_BG  # noqa: E402
 from stickui import Collapsible, RailItem, Scrolled, Segmented, WrapLabel  # noqa: E402
 import stickflow  # noqa: E402
+from i18n import set_language, t  # noqa: E402
 from stickflow import COMPONENTS, KEYS, STATE_TEXT, allowed_options, has_changes, make_plan  # noqa: E402,F401
 import stickwriter  # noqa: E402
 
@@ -56,13 +57,13 @@ def removable_drives() -> list:
 
 def drive_line(info) -> str:
     """One line for the drive picker."""
-    return info.title() + ("" if not info.problems() else "  (not usable)")
+    return info.title() + ("" if not info.problems() else t("  (not usable)"))
 
 
 def drive_status(info) -> str:
     """Why a stick can or cannot be used, in plain English."""
     problems = info.problems()
-    return "Ready for the car: FAT32, MBR." if not problems else "Not usable: " + "; ".join(problems) + "."
+    return t("Ready for the car: FAT32, MBR.") if not problems else t("Not usable: " + "; ".join(t(p) for p in problems) + ".")
 
 
 def drive_facts(info) -> list:
@@ -189,17 +190,17 @@ class App(tk.Tk):
             tk.Label(brand, image=self.icons["small"], bg=RAIL).pack(side="left", padx=(0, 10))
         names = tk.Frame(brand, bg=RAIL)
         names.pack(side="left")
-        tk.Label(names, text="MiatOff", bg=RAIL, fg=INK, font=HEADING).pack(anchor="w")
-        tk.Label(names, text="Mazda Connect tweaks", bg=RAIL, fg=FAINT, font=SMALL).pack(anchor="w")
+        tk.Label(names, text=t("MiatOff"), bg=RAIL, fg=INK, font=HEADING).pack(anchor="w")
+        tk.Label(names, text=t("Mazda Connect tweaks"), bg=RAIL, fg=FAINT, font=SMALL).pack(anchor="w")
         for number, (page, title) in enumerate(STEPS, start=1):
-            item = RailItem(rail, str(number), title, lambda p=page: self.go(p))
+            item = RailItem(rail, str(number), t(title), lambda p=page: self.go(p))
             item.pack(fill="x", padx=10, pady=1)
             self.rail_items[page] = (item, str(number))
         tk.Frame(rail, bg=LINE, height=1).pack(fill="x", padx=18, pady=14)
-        item = RailItem(rail, "✎", "Design your Meters", lambda: self.go("designer"))
+        item = RailItem(rail, "✎", t("Design your Meters"), lambda: self.go("designer"))
         item.pack(fill="x", padx=10, pady=1)
         self.rail_items["designer"] = (item, "✎")
-        item = RailItem(rail, "⌂", "Design your menu", lambda: self.go("menu"))
+        item = RailItem(rail, "⌂", t("Design your menu"), lambda: self.go("menu"))
         item.pack(fill="x", padx=10, pady=1)
         self.rail_items["menu"] = (item, "⌂")
         foot = tk.Frame(rail, bg=RAIL)
@@ -207,21 +208,21 @@ class App(tk.Tk):
         self.rail_drive = WrapLabel(foot, bg=RAIL, fg=MUTED, font=SMALL, wraplength=200)
         self.rail_drive.pack(fill="x", pady=(0, 8))
         WrapLabel(foot, bg=RAIL, fg=FAINT, font=SMALL, wraplength=200,
-                  text="Experimental. Nothing here is guaranteed to work on your car.").pack(fill="x")
+                  text=t("Experimental. Nothing here is guaranteed to work on your car.")).pack(fill="x")
 
     def _footer(self, parent):
         bar = tk.Frame(parent, bg=CARD, padx=20, pady=12)
         bar.pack(side="bottom", fill="x")
         tk.Frame(parent, bg=LINE, height=1).pack(side="bottom", fill="x")
         bar.columnconfigure(1, weight=1)
-        self.back_button = ttk.Button(bar, text="Back", style="Plain.TButton", command=self.go_back)
+        self.back_button = ttk.Button(bar, text=t("Back"), style="Plain.TButton", command=self.go_back)
         self.back_button.grid(row=0, column=0, sticky="w")
         middle = tk.Frame(bar, bg=CARD)
         middle.grid(row=0, column=1, sticky="ew", padx=16)
         self.footer_note = WrapLabel(middle, bg=CARD, fg=MUTED, font=SMALL, wraplength=380)
         self.footer_note.pack(fill="x")
         self.progress = ttk.Progressbar(middle, mode="indeterminate")
-        self.primary_button = ttk.Button(bar, text="Continue", style="Accent.TButton", command=self.primary)
+        self.primary_button = ttk.Button(bar, text=t("Continue"), style="Accent.TButton", command=self.primary)
         self.primary_button.grid(row=0, column=2, sticky="e")
 
     def page(self, tab, key, title, subtitle):
@@ -231,8 +232,8 @@ class App(tk.Tk):
         self.scrollers[key] = scroller
         body = tk.Frame(scroller.inner, bg=BG, padx=30, pady=26)
         body.pack(fill="both", expand=True)
-        tk.Label(body, text=title, bg=BG, fg=INK, font=TITLE, anchor="w").pack(fill="x")
-        WrapLabel(body, text=subtitle, bg=BG, fg=MUTED, font=BODY).pack(fill="x", pady=(2, 16))
+        tk.Label(body, text=t(title), bg=BG, fg=INK, font=TITLE, anchor="w").pack(fill="x")
+        WrapLabel(body, text=t(subtitle), bg=BG, fg=MUTED, font=BODY).pack(fill="x", pady=(2, 16))
         return body
 
     def card(self, parent, title=None):
@@ -240,20 +241,20 @@ class App(tk.Tk):
         frame.pack(fill="x", pady=7)
         tk.Frame(frame, bg=CARD, height=14).pack(fill="x")
         if title:
-            tk.Label(frame, text=title, bg=CARD, fg=INK, font=HEADING, anchor="w").pack(fill="x", padx=20, pady=(0, 6))
+            tk.Label(frame, text=t(title), bg=CARD, fg=INK, font=HEADING, anchor="w").pack(fill="x", padx=20, pady=(0, 6))
         return frame
 
     def paragraph(self, parent, text, **options):
         spacing = options.pop("pady", (0, 14))
         options.setdefault("fg", MUTED)
         options.setdefault("font", BODY)
-        label = WrapLabel(parent, text=text, bg=parent.cget("bg"), **options)
+        label = WrapLabel(parent, text=t(text), bg=parent.cget("bg"), **options)
         label.pack(fill="x", padx=20, pady=spacing)
         return label
 
     def job_button(self, parent, text, style, command):
         """A button that is unavailable while a job runs."""
-        button = ttk.Button(parent, text=text, style=style, command=command)
+        button = ttk.Button(parent, text=t(text), style=style, command=command)
         self.job_buttons.append(button)
         return button
 
@@ -314,14 +315,14 @@ class App(tk.Tk):
         for key, (item, number) in self.rail_items.items():
             item.paint(key == page, key in done, number)
         if drive is None:
-            self.rail_drive.configure(text="No USB stick found")
+            self.rail_drive.configure(text=t("No USB stick found"))
         else:
             self.rail_drive.configure(text=("✓ " if not drive.problems() else "✕ ") + drive.title())
         wizard = page in stickflow.PAGES
-        self.back_button.configure(text="Back", state="disabled" if busy or page == "prepare" else "normal")
+        self.back_button.configure(text=t("Back"), state="disabled" if busy or page == "prepare" else "normal")
         if wizard:
             self.primary_button.grid()
-            self.primary_button.configure(text=("Prepare again" if self.stick_ready else "Prepare USB") if page == "review" else "Continue")
+            self.primary_button.configure(text=t(("Prepare again" if self.stick_ready else "Prepare USB") if page == "review" else "Continue"))
         else:
             self.primary_button.grid_remove()
         reason = stickflow.blocker(page, drive, have_check, self.override.get(), changed,
@@ -331,7 +332,7 @@ class App(tk.Tk):
             button.configure(state="disabled" if busy else "normal")
         self.drive.configure(state="disabled" if busy else "readonly")
         if busy:
-            self.footer_note.configure(text=self.job_label, fg=INK)
+            self.footer_note.configure(text=t(self.job_label), fg=INK)
             if not self.progress.winfo_manager():
                 self.progress.pack(fill="x", pady=(6, 0))
                 self.progress.start(14)
@@ -340,9 +341,9 @@ class App(tk.Tk):
                 self.progress.stop()
                 self.progress.pack_forget()
             if self.notice:
-                self.footer_note.configure(text=self.notice[0], fg=self.notice[1])
+                self.footer_note.configure(text=t(self.notice[0]), fg=self.notice[1])
             else:
-                self.footer_note.configure(text=reason or "", fg=MUTED)
+                self.footer_note.configure(text=t(reason or ""), fg=MUTED)
 
     def _wheel(self, event):
         # Windows reports 120 per notch; macOS reports small steps (1, 2, ...).
@@ -355,8 +356,8 @@ class App(tk.Tk):
 
     def _close(self):
         if self.jobs.busy:
-            messagebox.showwarning("MiatOff", "MiatOff is still working with the USB stick. Wait until it has finished, "
-                                              "then close the window.")
+            messagebox.showwarning("MiatOff", t("MiatOff is still working with the USB stick. Wait until it has finished, "
+                                              "then close the window."))
             return
         self.destroy()
 
@@ -368,8 +369,8 @@ class App(tk.Tk):
         self._update_chrome()
 
     def _pump(self):
-        if self.jobs.busy and self.footer_note.cget("text") != self.job_label:  # the worker reports its stage here
-            self.footer_note.configure(text=self.job_label)
+        if self.jobs.busy and self.footer_note.cget("text") != t(self.job_label):  # the worker reports its stage here
+            self.footer_note.configure(text=t(self.job_label))
         self.jobs.poll()
         self.watcher.poll()
         self.after(JOB_POLL_MS, self._pump)
@@ -389,7 +390,7 @@ class App(tk.Tk):
         if isinstance(error, (stickkit.StickError, SystemExit)):
             messagebox.showerror("MiatOff", str(error).removeprefix("ERROR: "))
         else:
-            messagebox.showerror("MiatOff", f"That did not work: {error}", detail=type(error).__name__)
+            messagebox.showerror("MiatOff", t(f"That did not work: {error}"), detail=type(error).__name__)
 
     # ---------------------------------------------------------------- step 1: prepare
     def _build_prepare_tab(self):
@@ -408,7 +409,7 @@ class App(tk.Tk):
         self.drive = ttk.Combobox(row, state="readonly", font=BODY)
         self.drive.pack(side="left", fill="x", expand=True)
         self.drive.bind("<<ComboboxSelected>>", lambda _e: self._drive_chosen())
-        ttk.Button(row, text="Refresh", style="Plain.TButton", command=self.refresh).pack(side="left", padx=(10, 0))
+        ttk.Button(row, text=t("Refresh"), style="Plain.TButton", command=self.refresh).pack(side="left", padx=(10, 0))
         self.drive_status = self.paragraph(drive, "", font=BOLD, pady=(0, 10))
         self.facts = tk.Frame(drive, bg=CARD)
         self.facts.pack(fill="x", padx=20, pady=(0, 14))
@@ -418,20 +419,20 @@ class App(tk.Tk):
         for index, name in enumerate(("Name", "Size", "Free space", "Format", "Partition table", "Connection")):
             cell = tk.Frame(self.facts, bg=CARD)
             cell.grid(row=index // 3, column=index % 3 * 2 + 1, sticky="w", pady=4)
-            tk.Label(cell, text=name, bg=CARD, fg=FAINT, font=SMALL, anchor="w").pack(anchor="w")
+            tk.Label(cell, text=t(name), bg=CARD, fg=FAINT, font=SMALL, anchor="w").pack(anchor="w")
             value = tk.Label(cell, text="-", bg=CARD, fg=INK, font=BODY, anchor="w")
             value.pack(anchor="w")
             self.fact_values[name] = value
         details = Collapsible(drive, "How to make a stick suitable")
         details.pack(fill="x", padx=20, pady=(0, 12))
-        WrapLabel(details.body, text="The car reads one FAT32 partition on an MBR stick. MiatOff never formats "
-                                     "a drive; use the tools of your computer.\n\n" + stickflow.format_help(),
+        WrapLabel(details.body, text=t("The car reads one FAT32 partition on an MBR stick. MiatOff never formats "
+                                     "a drive; use the tools of your computer.\n\n") + t(stickflow.format_help()),
                   bg=CARD, fg=MUTED, font=BODY).pack(fill="x", pady=(0, 6))
         risk = tk.Frame(body, bg=WARN_BG, highlightbackground=stickui.WARN_LINE, highlightthickness=1)
         risk.pack(fill="x", pady=7)
         WrapLabel(risk, bg=WARN_BG, fg=WARN, font=SMALL,
-                  text="!  Use at your own risk. Changing the head unit can leave it unusable. MiatOff refuses files it does "
-                       "not recognise and can restore every change, but it is experimental software."
+                  text=t("!  Use at your own risk. Changing the head unit can leave it unusable. MiatOff refuses files it does "
+                       "not recognise and can restore every change, but it is experimental software.")
                   ).pack(fill="x", padx=16, pady=10)
 
     def refresh(self, drives=None):
@@ -469,16 +470,16 @@ class App(tk.Tk):
     def _show_drive_status(self):
         info = self.chosen_drive()
         if info is None:
-            self.drive_status.configure(text="No USB stick found. Plug one in and it appears here.", fg=WARN)
+            self.drive_status.configure(text=t("No USB stick found. Plug one in and it appears here."), fg=WARN)
         elif info.problems():
             self.drive_status.configure(text="✕  " + drive_status(info), fg=BAD)
         elif stickwriter.stick_issue(info.root):
-            self.drive_status.configure(text="!  " + stickwriter.stick_issue(info.root), fg=WARN)
+            self.drive_status.configure(text="!  " + t(stickwriter.stick_issue(info.root)), fg=WARN)
         else:
             self.drive_status.configure(text="✓  " + drive_status(info), fg=OK)
         facts = dict(drive_facts(info)) if info else {}
         for name, label in self.fact_values.items():
-            label.configure(text=facts.get(name, "-"))
+            label.configure(text=t(facts.get(name, "-")))
 
     # ---------------------------------------------------------------- step 2: check
     def _build_check_tab(self):
@@ -510,12 +511,12 @@ class App(tk.Tk):
         self.technical.pack(fill="x", padx=20, pady=(0, 12))
         buttons = tk.Frame(self.technical.body, bg=CARD)
         buttons.pack(anchor="w", pady=(0, 6))
-        ttk.Button(buttons, text="Copy report", style="Small.TButton", command=self.copy_report).pack(side="left")
-        ttk.Button(buttons, text="Save to stick", style="Small.TButton", command=self.save_report).pack(side="left", padx=6)
+        ttk.Button(buttons, text=t("Copy report"), style="Small.TButton", command=self.copy_report).pack(side="left")
+        ttk.Button(buttons, text=t("Save to stick"), style="Small.TButton", command=self.save_report).pack(side="left", padx=6)
         self.report = tk.Text(self.technical.body, height=18, bg=RAIL, fg=MUTED, relief="flat", font=MONO, wrap="none",
                               highlightbackground=LINE, highlightthickness=1, insertbackground=INK)
         self.report.pack(fill="x", pady=(0, 6))
-        self._set_report("No results read yet.")
+        self._set_report(t("No results read yet."))
         doctor = self.card(body, "Back from the car? Explain what happened")
         self.paragraph(doctor, "Plug in a stick that was used in the car, a check stick or an install stick. MiatOff reads "
                                "its log and says in plain words what happened and what to do next. Nothing on the stick is changed.",
@@ -523,7 +524,7 @@ class App(tk.Tk):
         row = tk.Frame(doctor, bg=CARD)
         row.pack(anchor="w", padx=20, pady=(0, 10))
         self.job_button(row, "Explain this stick", "Plain.TButton", self.explain_stick).pack(side="left")
-        self.doctor_copy = ttk.Button(row, text="Copy", style="Small.TButton", command=self.copy_explanation)
+        self.doctor_copy = ttk.Button(row, text=t("Copy"), style="Small.TButton", command=self.copy_explanation)
         self.doctor_box = tk.Frame(doctor, bg=CARD)
         self.doctor_box.pack(fill="x", padx=20, pady=(0, 12))
         self.explanation = ""
@@ -541,15 +542,15 @@ class App(tk.Tk):
         for child in self.doctor_box.winfo_children():
             child.destroy()
         colour, icon = stickui.KIND_COLOUR[result["kind"]], stickui.KIND_ICON[result["kind"]]
-        tk.Label(self.doctor_box, text=f"{icon}  {result['title']}", bg=CARD, fg=colour, font=HEADING, anchor="w").pack(fill="x")
-        WrapLabel(self.doctor_box, text=result["body"], bg=CARD, fg=INK, font=BODY).pack(fill="x", pady=(2, 6))
+        tk.Label(self.doctor_box, text=f"{icon}  {t(result['title'])}", bg=CARD, fg=colour, font=HEADING, anchor="w").pack(fill="x")
+        WrapLabel(self.doctor_box, text=t(result["body"]), bg=CARD, fg=INK, font=BODY).pack(fill="x", pady=(2, 6))
         for kind, text in result["findings"]:
-            WrapLabel(self.doctor_box, text=("✕  " if kind == "bad" else "!  " if kind == "warn" else "•  ") + text, bg=CARD,
+            WrapLabel(self.doctor_box, text=("✕  " if kind == "bad" else "!  " if kind == "warn" else "•  ") + t(text), bg=CARD,
                       fg=BAD if kind == "bad" else WARN if kind == "warn" else MUTED, font=BODY).pack(fill="x", pady=1)
         if result["next"]:
-            tk.Label(self.doctor_box, text="What to do", bg=CARD, fg=INK, font=BOLD, anchor="w").pack(fill="x", pady=(8, 2))
+            tk.Label(self.doctor_box, text=t("What to do"), bg=CARD, fg=INK, font=BOLD, anchor="w").pack(fill="x", pady=(8, 2))
             for text in result["next"]:
-                WrapLabel(self.doctor_box, text="•  " + text, bg=CARD, fg=INK, font=BODY).pack(fill="x", pady=1)
+                WrapLabel(self.doctor_box, text="•  " + t(text), bg=CARD, fg=INK, font=BODY).pack(fill="x", pady=1)
         self.explanation = stickdoctor.format_text(result)
         self.doctor_copy.pack(side="left", padx=8)
 
@@ -557,7 +558,7 @@ class App(tk.Tk):
         if self.explanation:
             self.clipboard_clear()
             self.clipboard_append(self.explanation)
-            messagebox.showinfo("MiatOff", "Copied. Paste it in a GitHub issue, together with the log from the stick, if you want support.")
+            messagebox.showinfo("MiatOff", t("Copied. Paste it in a GitHub issue, together with the log from the stick, if you want support."))
 
     def _set_report(self, text):
         self.report.configure(state="normal")
@@ -575,8 +576,8 @@ class App(tk.Tk):
         except OSError:
             found = False
         self.found_hint.configure(
-            text="✓  This stick holds a finished check. Read the results below." if found else
-                 "Plug the stick back in, then read the results. You can also do this after restarting MiatOff.",
+            text=t("✓  This stick holds a finished check. Read the results below." if found else
+                   "Plug the stick back in, then read the results. You can also do this after restarting MiatOff."),
             fg=OK if found else MUTED)
 
     def read_dump(self):
@@ -596,8 +597,8 @@ class App(tk.Tk):
         if error:
             self.show_failure(error)
         elif result is None:
-            messagebox.showerror("MiatOff", f"No check results found on {target}.\nMake the check stick, run it in the car, "
-                                            "then read the results again.")
+            messagebox.showerror("MiatOff", t(f"No check results found on {target}.\nMake the check stick, run it in the car, "
+                                            "then read the results again."))
         else:
             self.dump_path, self.verdict, self.report_text = result
             self._set_report(self.report_text)
@@ -610,18 +611,18 @@ class App(tk.Tk):
             child.destroy()
         summary = stickflow.check_summary(verdict)
         colour, icon = stickui.KIND_COLOUR[summary["kind"]], stickui.KIND_ICON[summary["kind"]]
-        tk.Label(self.result_box, text=f"{icon}  {summary['title']}", bg=CARD, fg=colour, font=HEADING, anchor="w").pack(fill="x")
-        WrapLabel(self.result_box, text=summary["body"], bg=CARD, fg=INK, font=BODY).pack(fill="x", pady=(2, 8))
+        tk.Label(self.result_box, text=f"{icon}  {t(summary['title'])}", bg=CARD, fg=colour, font=HEADING, anchor="w").pack(fill="x")
+        WrapLabel(self.result_box, text=t(summary["body"]), bg=CARD, fg=INK, font=BODY).pack(fill="x", pady=(2, 8))
         for reason in summary["reasons"]:
-            WrapLabel(self.result_box, text="✕  " + reason, bg=CARD, fg=BAD, font=BODY).pack(fill="x", pady=1)
+            WrapLabel(self.result_box, text="✕  " + t(reason), bg=CARD, fg=BAD, font=BODY).pack(fill="x", pady=1)
         rows = tk.Frame(self.result_box, bg=CARD)
         rows.pack(fill="x", pady=(6, 12))
         rows.columnconfigure(1, weight=1)
         for index, (_key, title, state, _detail) in enumerate(stickflow.component_lines(verdict)):
             icon, word = STATE_TEXT[state]
-            tk.Label(rows, text=f"{icon}  {word}", bg=CARD, fg=stickui.STATE_COLOUR[state], font=SMALL_BOLD, anchor="w").grid(
+            tk.Label(rows, text=f"{icon}  {t(word)}", bg=CARD, fg=stickui.STATE_COLOUR[state], font=SMALL_BOLD, anchor="w").grid(
                 row=index, column=0, sticky="w", padx=(0, 18), pady=2)
-            tk.Label(rows, text=title, bg=CARD, fg=INK, font=BODY, anchor="w").grid(row=index, column=1, sticky="w", pady=2)
+            tk.Label(rows, text=t(title), bg=CARD, fg=INK, font=BODY, anchor="w").grid(row=index, column=1, sticky="w", pady=2)
 
     def _forget_check(self, keep_ready=False):
         """A check belongs to one stick: choosing another clears it, and the permission to go without one."""
@@ -632,7 +633,7 @@ class App(tk.Tk):
             self.override.set(False)
             for child in self.result_box.winfo_children():
                 child.destroy()
-            self._set_report("No results read yet.")
+            self._set_report(t("No results read yet."))
             if not keep_ready:
                 self.check_made.configure(text="")
                 self.review_result.pack_forget()
@@ -642,13 +643,13 @@ class App(tk.Tk):
         if self.report_text:
             self.clipboard_clear()
             self.clipboard_append(self.report_text)
-            messagebox.showinfo("MiatOff", "Report copied. Paste it in a GitHub issue if you want support for a new firmware.")
+            messagebox.showinfo("MiatOff", t("Report copied. Paste it in a GitHub issue if you want support for a new firmware."))
 
     def save_report(self):
         if not self.verdict:
             return
         (self.dump_path / check_dump.REPORT_NAME).write_text(self.report_text, encoding="utf-8", newline="\n")
-        messagebox.showinfo("MiatOff", f"Saved {check_dump.REPORT_NAME} next to the check results on the stick.")
+        messagebox.showinfo("MiatOff", t(f"Saved {check_dump.REPORT_NAME} next to the check results on the stick."))
 
     # ---------------------------------------------------------------- step 3: choose
     def _build_choose_tab(self):
@@ -656,7 +657,7 @@ class App(tk.Tk):
                          "Everything starts as Leave as-is. Choose only what you want to change.")
         self.no_check_banner = tk.Frame(body, bg=WARN_BG, highlightbackground=stickui.WARN_LINE, highlightthickness=1)
         WrapLabel(self.no_check_banner, bg=WARN_BG, fg=WARN, font=SMALL,
-                  text="!  Tweaks unlock after you read the check results under Check your car.").pack(fill="x", padx=16, pady=10)
+                  text=t("!  Tweaks unlock after you read the check results under Check your car.")).pack(fill="x", padx=16, pady=10)
         self.no_check_banner.pack(fill="x", pady=(0, 7))
         self.first_choose_card = None
         for category, items in COMPONENTS:
@@ -669,7 +670,7 @@ class App(tk.Tk):
             tk.Frame(frame, bg=CARD, height=10).pack(fill="x")
         self.override = tk.BooleanVar(self, value=False)
         advanced = self.card(body, "Advanced")
-        ttk.Checkbutton(advanced, text="Build without a valid check", style="Card.TCheckbutton", variable=self.override,
+        ttk.Checkbutton(advanced, text=t("Build without a valid check"), style="Card.TCheckbutton", variable=self.override,
                         command=self._override_changed).pack(anchor="w", padx=20, pady=(0, 6))
         self.paragraph(advanced, "Allows Install and Remove for every tweak, for when the car has changed since the check. This "
                                  "only skips the guidance on this computer: the installer on the car still checks the real "
@@ -685,11 +686,11 @@ class App(tk.Tk):
         text.grid(row=0, column=0, sticky="nsew", padx=(0, 18))
         head = tk.Frame(text, bg=CARD)
         head.pack(fill="x")
-        tk.Label(head, text=title, bg=CARD, fg=INK, font=BOLD).pack(side="left")
+        tk.Label(head, text=t(title), bg=CARD, fg=INK, font=BOLD).pack(side="left")
         badge = tk.Label(head, text="", bg=CARD, font=SMALL_BOLD)
         badge.pack(side="left", padx=10)
         self.badges[key] = badge
-        WrapLabel(text, text=description, bg=CARD, fg=MUTED, font=SMALL, wraplength=300).pack(fill="x")
+        WrapLabel(text, text=t(description), bg=CARD, fg=MUTED, font=SMALL, wraplength=300).pack(fill="x")
         reason = WrapLabel(text, text="", bg=CARD, fg=WARN, font=SMALL, wraplength=300)
         self.reasons[key] = reason
         if key == "meters":
@@ -703,7 +704,7 @@ class App(tk.Tk):
             self.sensor_note_label = WrapLabel(text, text="", bg=CARD, fg=WARN, font=SMALL, wraplength=300)
         var = tk.StringVar(self, value="keep")
         self.vars[key] = var
-        segment = Segmented(row, var, [("keep", "Leave as-is"), ("install", install_label), ("remove", remove_label)])
+        segment = Segmented(row, var, [("keep", t("Leave as-is")), ("install", t(install_label)), ("remove", t(remove_label))])
         segment.grid(row=0, column=1, sticky="e")
         self.segments[key] = segment
         self.options[key] = segment.labels
@@ -712,14 +713,14 @@ class App(tk.Tk):
         """Car outline colour for MiniView/Car_sm.png, saved on this computer (SensorCar)."""
         bar = tk.Frame(parent, bg=CARD)
         bar.pack(fill="x", pady=(6, 0))
-        tk.Label(bar, text="Car colour:", bg=CARD, fg=MUTED, font=SMALL).pack(side="left")
+        tk.Label(bar, text=t("Car colour:"), bg=CARD, fg=MUTED, font=SMALL).pack(side="left")
         self.sensor_swatch = tk.Frame(bar, width=14, height=14, bg=sensor_car.COLOR_SWATCHES[sensor_car.DEFAULT_COLOR],
                                       highlightbackground=LINE, highlightthickness=1)
         self.sensor_swatch.pack(side="left", padx=(8, 6))
         self.sensor_swatch.pack_propagate(False)
         self._sensor_keys = [key for key, _ in stickflow.SENSOR_COLORS]
         self.sensor_pick = ttk.Combobox(bar, state="readonly", width=16,
-                                        values=[label for _, label in stickflow.SENSOR_COLORS])
+                                        values=[t(label) for _, label in stickflow.SENSOR_COLORS])
         self.sensor_pick.current(0)
         self.sensor_pick.pack(side="left")
         self.sensor_pick.bind("<<ComboboxSelected>>", lambda _e: self._sensor_color_picked())
@@ -733,20 +734,20 @@ class App(tk.Tk):
         try:
             self.sensor_car.set(self._sensor_keys[at])
         except Exception as error:  # surfaced to the user, never silent
-            messagebox.showerror("MiatOff", f"The car colour could not be saved: {error}")
+            messagebox.showerror("MiatOff", t(f"The car colour could not be saved: {error}"))
         self._choices_changed()
 
     def _sound_row(self, parent):
         """Shift sound per built-in Meters style, saved at once in the Meters library (CarProfile.sound) and carried in
         js/car-profile.js. Custom pages have their own switch in the designer."""
-        tk.Label(parent, text=stickflow.SOUND_LABEL, bg=CARD, fg=MUTED, font=SMALL, anchor="w").pack(fill="x", pady=(6, 0))
+        tk.Label(parent, text=t(stickflow.SOUND_LABEL), bg=CARD, fg=MUTED, font=SMALL, anchor="w").pack(fill="x", pady=(6, 0))
         grid = tk.Frame(parent, bg=CARD)
         grid.pack(fill="x")
         self.sound_vars = {}
         for i, (key, name) in enumerate(stickflow.SOUND_STYLES):
             var = tk.BooleanVar(self, value=False)
             self.sound_vars[key] = var
-            ttk.Checkbutton(grid, text=name, variable=var, style="Card.TCheckbutton",
+            ttk.Checkbutton(grid, text=t(name), variable=var, style="Card.TCheckbutton",
                             command=self._sound_changed).grid(row=i // 3, column=i % 3, sticky="w", padx=(0, 12))
 
     def _sound_changed(self):
@@ -755,7 +756,7 @@ class App(tk.Tk):
         try:
             self.car_profile.set_sound([key for key, var in self.sound_vars.items() if var.get()])
         except Exception as error:  # surfaced to the user, never silent
-            messagebox.showerror("MiatOff", f"The shift sound choice could not be saved: {error}")
+            messagebox.showerror("MiatOff", t(f"The shift sound choice could not be saved: {error}"))
         self._refresh_car()
 
     def _home_row(self, parent):
@@ -766,12 +767,12 @@ class App(tk.Tk):
                   "with Meters, so set Meters to Install as well.", "Install", "Mazda's Home")
         row = tk.Frame(parent, bg=CARD)
         row.pack(fill="x", padx=20, pady=(0, 8))
-        tk.Label(row, text="Menu", bg=CARD, fg=MUTED, font=SMALL).pack(side="left")
+        tk.Label(row, text=t("Menu"), bg=CARD, fg=MUTED, font=SMALL).pack(side="left")
         self.home_pick = ttk.Combobox(row, state="readonly", width=30)
         self.home_pick.pack(side="left", padx=8)
         self.home_pick.bind("<<ComboboxSelected>>", lambda _e: self._home_picked())
         self._home_ids = []
-        ttk.Button(row, text="Design your menu", style="Small.TButton", command=lambda: self.go("menu")).pack(side="left")
+        ttk.Button(row, text=t("Design your menu"), style="Small.TButton", command=lambda: self.go("menu")).pack(side="left")
 
     def apply_verdict(self, verdict):
         """Badges from a check, and options the car cannot take greyed out."""
@@ -784,16 +785,16 @@ class App(tk.Tk):
             component = components.get(key, {"state": "not checked", "detail": ""})
             state = component["state"]
             icon, word = STATE_TEXT[state]
-            self.badges[key].configure(text=f"{icon} {word}" if have_check else "", fg=stickui.STATE_COLOUR[state])
+            self.badges[key].configure(text=f"{icon} {t(word)}" if have_check else "", fg=stickui.STATE_COLOUR[state])
             if key in ("meters", "sensors"):
-                self.options[key]["install"].configure(text="Update" if state == "installed" else "Install")
+                self.options[key]["install"].configure(text=t("Update" if state == "installed" else "Install"))
             allowed = stickflow.enabled_options(state, have_check, self.override.get())
             for value in ("install", "remove"):
                 self.segments[key].set_enabled(value, value in allowed)
             if self.vars[key].get() not in ("keep", *allowed) and (have_check or allowed != set()):
                 self.vars[key].set("keep")
             detail = component.get("detail", "") if have_check and state in ("blocked", "partial", "not checked") else ""
-            self.reasons[key].configure(text=detail)
+            self.reasons[key].configure(text=t(detail))
             if detail:
                 self.reasons[key].pack(fill="x")
             else:
@@ -833,7 +834,7 @@ class App(tk.Tk):
             self.paragraph(car, "•  " + line, fg=INK, pady=(0, 5))
         tk.Frame(car, bg=CARD, height=8).pack(fill="x")
         self.review_result = tk.Frame(body, bg=CARD, highlightbackground=OK, highlightthickness=1)
-        tk.Label(self.review_result, text="✓  USB ready", bg=CARD, fg=OK, font=HEADING, anchor="w").pack(fill="x", padx=20, pady=(14, 4))
+        tk.Label(self.review_result, text=t("✓  USB ready"), bg=CARD, fg=OK, font=HEADING, anchor="w").pack(fill="x", padx=20, pady=(14, 4))
         for line in ("Eject the stick safely in your computer before you unplug it.",
                      "In the car: engine on, wait for the home screen, plug the stick into the USB hub.",
                      "Confirm each step on the screen. Nothing has changed on the car until you do.",
@@ -853,21 +854,21 @@ class App(tk.Tk):
         lines = stickflow.change_lines(choices, self.states)
         self.review_lines.columnconfigure(1, weight=1)
         for index, (action, title) in enumerate(lines):
-            tk.Label(self.review_lines, text=action, bg=CARD, fg=MUTED, font=SMALL_BOLD, anchor="w").grid(
+            tk.Label(self.review_lines, text=t(action), bg=CARD, fg=MUTED, font=SMALL_BOLD, anchor="w").grid(
                 row=index, column=0, sticky="w", padx=(0, 18), pady=3)
-            tk.Label(self.review_lines, text=title, bg=CARD, fg=INK, font=BODY, anchor="w").grid(row=index, column=1, sticky="w", pady=3)
+            tk.Label(self.review_lines, text=t(title), bg=CARD, fg=INK, font=BODY, anchor="w").grid(row=index, column=1, sticky="w", pady=3)
         at = len(lines)
         if not lines:
-            tk.Label(self.review_lines, text="Nothing chosen yet.", bg=CARD, fg=MUTED, font=BODY, anchor="w").grid(row=0, column=0, sticky="w")
+            tk.Label(self.review_lines, text=t("Nothing chosen yet."), bg=CARD, fg=MUTED, font=BODY, anchor="w").grid(row=0, column=0, sticky="w")
             at = 1
         try:
             selected = len(self.meters_library.selection()["items"])
         except Exception:  # the build itself reports this properly
             selected = 0
         if selected:
-            tk.Label(self.review_lines, text="Custom", bg=CARD, fg=MUTED, font=SMALL_BOLD, anchor="w").grid(
+            tk.Label(self.review_lines, text=t("Custom"), bg=CARD, fg=MUTED, font=SMALL_BOLD, anchor="w").grid(
                 row=at, column=0, sticky="w", padx=(0, 18), pady=3)
-            tk.Label(self.review_lines, text=f"{selected} Meters page(s) you designed", bg=CARD, fg=INK, font=BODY, anchor="w").grid(
+            tk.Label(self.review_lines, text=t(f"{selected} Meters page(s) you designed"), bg=CARD, fg=INK, font=BODY, anchor="w").grid(
                 row=at, column=1, sticky="w", pady=3)
             at += 1
         if choices.get("sensors") == "install":
@@ -875,27 +876,27 @@ class App(tk.Tk):
                 color = self.sensor_color_selection(choices) or sensor_car.DEFAULT_COLOR
             except Exception:  # the build itself reports this properly
                 color = sensor_car.DEFAULT_COLOR
-            tk.Label(self.review_lines, text="Colour", bg=CARD, fg=MUTED, font=SMALL_BOLD, anchor="w").grid(
+            tk.Label(self.review_lines, text=t("Colour"), bg=CARD, fg=MUTED, font=SMALL_BOLD, anchor="w").grid(
                 row=at, column=0, sticky="w", padx=(0, 18), pady=3)
-            tk.Label(self.review_lines, text=f"Parking sensor car outline: {sensor_car.COLOR_LABELS[color]}",
+            tk.Label(self.review_lines, text=t(f"Parking sensor car outline: {t(sensor_car.COLOR_LABELS[color])}"),
                      bg=CARD, fg=INK, font=BODY, anchor="w").grid(row=at, column=1, sticky="w", pady=3)
             at += 1
         line = self._home_line()
         if line:
-            tk.Label(self.review_lines, text=line[0], bg=CARD, fg=MUTED, font=SMALL_BOLD, anchor="w").grid(
+            tk.Label(self.review_lines, text=t(line[0]), bg=CARD, fg=MUTED, font=SMALL_BOLD, anchor="w").grid(
                 row=at, column=0, sticky="w", padx=(0, 18), pady=3)
-            tk.Label(self.review_lines, text=line[1], bg=CARD, fg=INK, font=BODY, anchor="w").grid(
+            tk.Label(self.review_lines, text=t(line[1]), bg=CARD, fg=INK, font=BODY, anchor="w").grid(
                 row=at, column=1, sticky="w", pady=3)
             at += 1
         for note in stickflow.dependency_notes(choices, self.states):
-            WrapLabel(self.review_lines, text="!  " + note, bg=CARD, fg=WARN, font=SMALL).grid(
+            WrapLabel(self.review_lines, text="!  " + t(note), bg=CARD, fg=WARN, font=SMALL).grid(
                 row=at, column=0, columnspan=2, sticky="ew", pady=(8, 0))
             at += 1
         drive = self.chosen_drive()
-        text = drive.title() if drive else "No USB stick found."
+        text = drive.title() if drive else t("No USB stick found.")
         previous = stickwriter.replaces(Path(drive.root), kits.install_kit().id_name) if drive else None
         if previous:
-            text += f"\nThe MiatOff {previous} files on it will be replaced. Check results and logs stay."
+            text += t(f"\nThe MiatOff {previous} files on it will be replaced. Check results and logs stay.")
         self.review_stick.configure(text=text)
 
     # ---------------------------------------------------------------- designer
@@ -915,30 +916,30 @@ class App(tk.Tk):
         self.paragraph(one, "The designer opens in your web browser on this computer and saves your work in that browser, so always open it from here. Keep this window open while you design: closing MiatOff stops the designer. In the designer, Send to MiatOff adds your pages below.", pady=(0, 10))
         row = tk.Frame(one, bg=CARD)
         row.pack(anchor="w", padx=20, pady=(0, 8))
-        ttk.Button(row, text="Open designer", style="Accent.TButton", command=self.open_designer).pack(side="left")
-        ttk.Button(row, text="Copy address", style="Plain.TButton", command=self.copy_designer_url).pack(side="left", padx=8)
+        ttk.Button(row, text=t("Open designer"), style="Accent.TButton", command=self.open_designer).pack(side="left")
+        ttk.Button(row, text=t("Copy address"), style="Plain.TButton", command=self.copy_designer_url).pack(side="left", padx=8)
         self.designer_status = self.paragraph(one, "Not started.", font=SMALL)
         custom = self.card(page, "Your pages")
         self.paragraph(custom, "Choose the pages that go on the stick, up to eight. Send to MiatOff in the designer brings every "
                                "Custom page here; sending again updates them and keeps your choices.", pady=(0, 10))
         self.custom_list = tk.Frame(custom, bg=CARD)
         self.custom_list.pack(fill="x", padx=20)
-        self.custom_empty = WrapLabel(self.custom_list, text="No pages sent yet. Open the designer to get started.", bg=CARD, fg=MUTED, font=BODY)
+        self.custom_empty = WrapLabel(self.custom_list, text=t("No pages sent yet. Open the designer to get started."), bg=CARD, fg=MUTED, font=BODY)
         self.custom_empty.pack(fill="x", pady=10)
         actions = tk.Frame(custom, bg=CARD)
         actions.pack(fill="x", padx=20, pady=10)
-        ttk.Button(actions, text="Select all", style="Small.TButton", command=lambda: self.select_custom_meters(True)).pack(side="left")
-        ttk.Button(actions, text="Select none", style="Small.TButton", command=lambda: self.select_custom_meters(False)).pack(side="left", padx=6)
-        ttk.Button(actions, text="Refresh list", style="Small.TButton", command=self.refresh_custom_meters).pack(side="left")
-        self.custom_export = ttk.Button(custom, text="Export selected meters…", style="Plain.TButton", command=self.export_custom_meters)
+        ttk.Button(actions, text=t("Select all"), style="Small.TButton", command=lambda: self.select_custom_meters(True)).pack(side="left")
+        ttk.Button(actions, text=t("Select none"), style="Small.TButton", command=lambda: self.select_custom_meters(False)).pack(side="left", padx=6)
+        ttk.Button(actions, text=t("Refresh list"), style="Small.TButton", command=self.refresh_custom_meters).pack(side="left")
+        self.custom_export = ttk.Button(custom, text=t("Export selected meters…"), style="Plain.TButton", command=self.export_custom_meters)
         self.custom_export.pack(anchor="w", padx=20, pady=(0, 8))
         self.custom_status = self.paragraph(custom, "", font=SMALL)
         # Shown while Meters is not set to Install: only then do the selected pages go on the stick.
         self.meters_hint = tk.Frame(custom, bg=WARN_BG)
         WrapLabel(self.meters_hint, bg=WARN_BG, fg=WARN, font=SMALL,
-                  text="To put the chosen pages on the stick, set Meters to Install under Choose tweaks (it shows "
-                       "Update once a check finds Meters on the car).").pack(side="left", fill="x", expand=True, padx=12, pady=8)
-        ttk.Button(self.meters_hint, text="Go to Choose tweaks", style="Small.TButton",
+                  text=t("To put the chosen pages on the stick, set Meters to Install under Choose tweaks (it shows "
+                       "Update once a check finds Meters on the car).")).pack(side="left", fill="x", expand=True, padx=12, pady=8)
+        ttk.Button(self.meters_hint, text=t("Go to Choose tweaks"), style="Small.TButton",
                    command=lambda: self.tabs.select(self.choose_tab)).pack(side="right", padx=12, pady=8)
         self.vars["meters"].trace_add("write", lambda *_: self._update_meters_hint())
         self._update_meters_hint()
@@ -949,7 +950,7 @@ class App(tk.Tk):
                                 "restored page that is not in the editor draft will be offered for removal again on the next Send.", pady=(0, 10))
         self.removed_list = tk.Frame(removed, bg=CARD)
         self.removed_list.pack(fill="x", padx=20, pady=(0, 6))
-        self.removed_empty = tk.Label(self.removed_list, text="No removed pages.", bg=CARD, fg=MUTED, font=BODY, anchor="w")
+        self.removed_empty = tk.Label(self.removed_list, text=t("No removed pages."), bg=CARD, fg=MUTED, font=BODY, anchor="w")
         self.removed_empty.pack(fill="x", pady=4)
         self.removed_status = self.paragraph(removed, "", font=SMALL)
         two = self.card(page, "Good to know")
@@ -975,9 +976,9 @@ class App(tk.Tk):
         self.paragraph(one, "The designer opens in your web browser on this computer and saves your work in that browser, so always open it from here. Keep this window open while you design: closing MiatOff stops the designer. In the designer, Send to MiatOff adds your menu below.", pady=(0, 10))
         row = tk.Frame(one, bg=CARD)
         row.pack(anchor="w", padx=20, pady=(0, 8))
-        ttk.Button(row, text="Open designer", style="Accent.TButton",
+        ttk.Button(row, text=t("Open designer"), style="Accent.TButton",
                    command=lambda: self.open_designer("home")).pack(side="left")
-        ttk.Button(row, text="Copy address", style="Plain.TButton",
+        ttk.Button(row, text=t("Copy address"), style="Plain.TButton",
                    command=lambda: self.copy_designer_url("home")).pack(side="left", padx=8)
         self.menu_status = self.paragraph(one, "Not started.", font=SMALL)
         menus = self.card(page, "Your menus")
@@ -987,14 +988,14 @@ class App(tk.Tk):
         self.home_list.pack(fill="x", padx=20)
         actions = tk.Frame(menus, bg=CARD)
         actions.pack(fill="x", padx=20, pady=10)
-        ttk.Button(actions, text="Refresh list", style="Small.TButton", command=self.refresh_home_menus).pack(side="left")
+        ttk.Button(actions, text=t("Refresh list"), style="Small.TButton", command=self.refresh_home_menus).pack(side="left")
         self.home_status = self.paragraph(menus, "", font=SMALL)
         # Shown until Custom menu and Meters are both set to Install: only then does the menu go on the car.
         self.home_hint = tk.Frame(menus, bg=WARN_BG)
         WrapLabel(self.home_hint, bg=WARN_BG, fg=WARN, font=SMALL,
-                  text="To put the chosen menu on the stick, set Custom menu and Meters to Install under Choose tweaks "
-                       "(Meters shows Update once a check finds it on the car).").pack(side="left", fill="x", expand=True, padx=12, pady=8)
-        ttk.Button(self.home_hint, text="Go to Choose tweaks", style="Small.TButton",
+                  text=t("To put the chosen menu on the stick, set Custom menu and Meters to Install under Choose tweaks "
+                       "(Meters shows Update once a check finds it on the car).")).pack(side="left", fill="x", expand=True, padx=12, pady=8)
+        ttk.Button(self.home_hint, text=t("Go to Choose tweaks"), style="Small.TButton",
                    command=lambda: self.tabs.select(self.choose_tab)).pack(side="right", padx=12, pady=8)
         for key in ("meters", stickflow.HOME_KEY):
             self.vars[key].trace_add("write", lambda *_: self._update_home_hint())
@@ -1030,24 +1031,24 @@ class App(tk.Tk):
                 for row in rows:
                     frame = tk.Frame(self.home_list, bg=CARD)
                     frame.pack(fill="x", pady=5)
-                    detail = ("no change to Home" if row["items"] is None else
-                              f"{row['items']} items · " + ("built in" if row["builtIn"] else "sent from the designer"))
+                    detail = (t("no change to Home") if row["items"] is None else
+                              t(f"{row['items']} items · " + ("built in" if row["builtIn"] else "sent from the designer")))
                     ttk.Radiobutton(frame, text=f"{row['name']}\n{detail}", value=row["id"], variable=self.home_choice,
                                     style="Card.TRadiobutton", command=self._home_chosen).pack(side="left", fill="x", expand=True)
                     if row["items"] is not None:
                         if not row["builtIn"]:
-                            ttk.Button(frame, text="Remove", style="Small.TButton",
+                            ttk.Button(frame, text=t("Remove"), style="Small.TButton",
                                        command=lambda k=row["id"], n=row["name"]: self.remove_home_menu(k, n)).pack(side="right", padx=(8, 0))
-                        ttk.Button(frame, text="Preview", style="Small.TButton",
+                        ttk.Button(frame, text=t("Preview"), style="Small.TButton",
                                    command=lambda k=row["id"]: self.preview_home_menu(k)).pack(side="right", padx=(8, 0))
                     self.home_rows.append(frame)
             name = next((r["name"] for r in rows if r["id"] == chosen), None)
-            self.home_status.configure(text=(f"Chosen: {name}." if name else "No menu chosen yet.")
-                                       + " Your choice is saved on this computer.", fg=MUTED)
+            self.home_status.configure(text=(t(f"Chosen: {name}.") if name else t("No menu chosen yet."))
+                                       + " " + t("Your choice is saved on this computer."), fg=MUTED)
             self._refresh_home_pick(rows, chosen)
         except Exception as error:
             self._home_signature = None
-            self.home_status.configure(text="✕  Home menus could not be read; nothing was changed. " + str(error), fg=BAD)
+            self.home_status.configure(text=t("✕  Home menus could not be read; nothing was changed. " + str(error)), fg=BAD)
         self._update_home_hint()
 
     def _home_chosen(self):
@@ -1065,7 +1066,7 @@ class App(tk.Tk):
             webbrowser.open(self.designer_url.replace("index.html", "home/car-preview.html") + "?" + urlencode({"menu": key}))
 
     def remove_home_menu(self, key, name):
-        if not messagebox.askyesno("Home menu", f"Remove \"{name}\" from your menus? The designer keeps its own draft."):
+        if not messagebox.askyesno("Home menu", t(f"Remove \"{name}\" from your menus? The designer keeps its own draft.")):
             return
         try:
             self.home_menus.remove(key)
@@ -1077,11 +1078,11 @@ class App(tk.Tk):
     def _refresh_home_pick(self, rows, chosen):
         """The Custom menu picker under Choose tweaks, in step with Your menus."""
         self._home_ids = [row["id"] for row in rows]
-        self.home_pick.configure(values=[row["name"] + (" (built in)" if row["builtIn"] else "") for row in rows])
+        self.home_pick.configure(values=[row["name"] + (t(" (built in)") if row["builtIn"] else "") for row in rows])
         if chosen in self._home_ids:
             self.home_pick.current(self._home_ids.index(chosen))
         else:
-            self.home_pick.set("Choose a menu")
+            self.home_pick.set(t("Choose a menu"))
 
     def _home_picked(self):
         at = self.home_pick.current()
@@ -1120,20 +1121,20 @@ class App(tk.Tk):
             home = self.home_selection()
         except Exception:  # the build itself reports this properly
             home = None
-        name = home.get("name", "your menu") if home else None
+        name = home.get("name", t("your menu")) if home else None
         if choice == "install":
-            return ("Install", f"{stickflow.HOME_TITLE}: {name or 'no menu chosen'}")
+            return ("Install", f"{t(stickflow.HOME_TITLE)}: {name or t('no menu chosen')}")
         if choice == "remove":
-            return ("Mazda's Home", f"{stickflow.HOME_TITLE}: Mazda's own Home again")
+            return ("Mazda's Home", t(f"{stickflow.HOME_TITLE}: Mazda's own Home again"))
         if name and self.vars["meters"].get() == "install":
-            return ("Keep", f"{stickflow.HOME_TITLE}: {name} (on the last stick)")
+            return ("Keep", t(f"{stickflow.HOME_TITLE}: {name} (on the last stick)"))
         return None
 
     def _designer_state(self, text, fg):
         """Both designer pages show whether the one designer server is running."""
         for label in (self.designer_status, getattr(self, "menu_status", None)):
             if label is not None:
-                label.configure(text=text, fg=fg)
+                label.configure(text=t(text), fg=fg)
 
     def car_selection(self):
         """What js/car-profile.js on the stick holds: the car profile and the styles with the shift sound on, or None
@@ -1151,13 +1152,13 @@ class App(tk.Tk):
             selection, sound = self.car_profile.selection(), self.car_profile.sound()
         except Exception:  # the build reports a library that cannot be read
             return
-        self.car_line_label.configure(text=stickflow.car_line(profile))
+        self.car_line_label.configure(text=t(stickflow.car_line(profile)))
         for key, var in getattr(self, "sound_vars", {}).items():
             if var.get() != (key in sound):
                 var.set(key in sound)
         note = stickflow.car_update_note(selection, built, self.vars["meters"].get())
         if note:
-            self.car_note_label.configure(text=note)
+            self.car_note_label.configure(text=t(note))
             if not self.car_note_label.winfo_manager():
                 self.car_note_label.pack(fill="x")
         elif self.car_note_label.winfo_manager():
@@ -1190,7 +1191,7 @@ class App(tk.Tk):
         self.sensor_swatch.configure(bg=sensor_car.COLOR_SWATCHES.get(color, CARD))
         note = stickflow.sensor_color_update_note(color, built, self.vars["sensors"].get())
         if note:
-            self.sensor_note_label.configure(text=note)
+            self.sensor_note_label.configure(text=t(note))
             if not self.sensor_note_label.winfo_manager():
                 self.sensor_note_label.pack(fill="x", pady=(4, 0))
         elif self.sensor_note_label.winfo_manager():
@@ -1207,7 +1208,7 @@ class App(tk.Tk):
         if not hasattr(self, "designer_server"):
             try:
                 self.designer_server = meters_designer.launch(open_browser=False)
-                self._designer_state(text="✓  Running at " + self.designer_url, fg=OK)
+                self._designer_state(text=t("✓  Running at ") + self.designer_url, fg=OK)
             except OSError:
                 # Port busy: reuse a designer server that is already running there.
                 import hashlib
@@ -1218,13 +1219,13 @@ class App(tk.Tk):
                     if connection.get("service") != "MiatOffDesigner" or connection.get("protocol") != 2 or connection.get("libraryId") != expected:
                         raise ValueError("Different or older designer server")
                 except (OSError, ValueError):
-                    self._designer_state(text="✕  Could not start.", fg=BAD)
-                    messagebox.showerror("Meters Designer", f"Port {meters_designer.DEFAULT_PORT} is in use by "
+                    self._designer_state(text=t("✕  Could not start."), fg=BAD)
+                    messagebox.showerror("Meters Designer", t(f"Port {meters_designer.DEFAULT_PORT} is in use by "
                                          "another program or by a designer started from a different MiatOff window or "
                                          "folder. Close the old designer / MiatOff window, then reopen the designer "
-                                         "from this window, so the editor and builder use the same custom meters library.")
+                                         "from this window, so the editor and builder use the same custom meters library."))
                     return False
-                self._designer_state(text="✓  Using the designer already running at " + self.designer_url, fg=OK)
+                self._designer_state(text=t("✓  Using the designer already running at ") + self.designer_url, fg=OK)
         return True
 
     def open_designer(self, mode="meters"):
@@ -1243,8 +1244,8 @@ class App(tk.Tk):
         try:
             skipped = self.meters_library.skipped_migrations()
             if skipped:
-                self.custom_notice.configure(text=f"{len(skipped)} older saved theme(s) could not be converted and were skipped; "
-                                                  "they are untouched in the library file.")
+                self.custom_notice.configure(text=t(f"{len(skipped)} older saved theme(s) could not be converted and were skipped; "
+                                                  "they are untouched in the library file."))
                 self.custom_notice.pack(fill="x", padx=20, pady=(0, 8), before=self.custom_status)
             else:
                 self.custom_notice.pack_forget()
@@ -1270,18 +1271,18 @@ class App(tk.Tk):
                     check = ttk.Checkbutton(frame, variable=var, style="Card.TCheckbutton",
                                             command=lambda k=key: self._custom_meter_toggled(k))
                     check.pack(side="left", fill="x", expand=True)
-                    ttk.Button(frame, text="Preview", style="Small.TButton", command=lambda k=key: self.preview_custom_meter(k)).pack(side="right", padx=(8, 0))
+                    ttk.Button(frame, text=t("Preview"), style="Small.TButton", command=lambda k=key: self.preview_custom_meter(k)).pack(side="right", padx=(8, 0))
                     self.custom_rows[key] = (frame, check)
                     self.custom_vars[key] = var
                 self.custom_vars[key].set(bool(row["selected"]))
-                self.custom_rows[key][1].configure(text=f"{row['name']}\n{row['widgets']} instruments")
+                self.custom_rows[key][1].configure(text=t(f"{row['name']}\n{row['widgets']} instruments"))
             selected = sum(bool(row["selected"]) for row in rows)
             self.custom_export.configure(state="normal" if selected else "disabled")
-            self.custom_status.configure(text=f"{selected} of {len(rows)} pages chosen. Your choice is saved on this computer.", fg=MUTED)
+            self.custom_status.configure(text=t(f"{selected} of {len(rows)} pages chosen. Your choice is saved on this computer."), fg=MUTED)
         except Exception as error:
             self._library_signature = None
             self.custom_export.configure(state="disabled")
-            self.custom_status.configure(text="✕  Library could not be read; existing data was preserved. " + str(error), fg=BAD)
+            self.custom_status.configure(text=t("✕  Library could not be read; existing data was preserved. " + str(error)), fg=BAD)
 
     def refresh_removed_pages(self):
         try:
@@ -1300,21 +1301,21 @@ class App(tk.Tk):
                 frame = tk.Frame(self.removed_list, bg=CARD)
                 frame.pack(fill="x", pady=3)
                 WrapLabel(frame, bg=CARD, fg=INK, font=BODY,
-                          text=f"{row['name']}\n{row['widgets']} instruments, removed {row['retired'][:16].replace('T', ' ')} UTC"
+                          text=t(f"{row['name']}\n{row['widgets']} instruments, removed {row['retired'][:16].replace('T', ' ')} UTC")
                           ).pack(side="left", fill="x", expand=True)
-                ttk.Button(frame, text="Restore", style="Small.TButton",
+                ttk.Button(frame, text=t("Restore"), style="Small.TButton",
                            command=lambda r=row: self.restore_removed_page(r["id"], r["sha256"])).pack(side="right", padx=(8, 0))
                 self.removed_rows.append(frame)
         except Exception as error:
             self._removed_signature = None
-            self.removed_status.configure(text="✕  Removed pages could not be read; nothing was changed. " + str(error), fg=BAD)
+            self.removed_status.configure(text=t("✕  Removed pages could not be read; nothing was changed. " + str(error)), fg=BAD)
 
     def restore_removed_page(self, key, digest):
         try:
             result = self.meters_library.restore_retired(key, digest)
-            self.removed_status.configure(text=f"✓  Restored {result['name']}. It is in the list above, not selected.", fg=OK)
+            self.removed_status.configure(text=t(f"✓  Restored {result['name']}. It is in the list above, not selected."), fg=OK)
         except Exception as error:
-            self.removed_status.configure(text="✕  Not restored: " + str(error), fg=BAD)
+            self.removed_status.configure(text=t("✕  Not restored: " + str(error)), fg=BAD)
         self.refresh_custom_meters()
 
     def _poll_custom_meters(self):
@@ -1342,12 +1343,12 @@ class App(tk.Tk):
         try:
             bundle = self.meters_library.selection()
             if not bundle["items"]:
-                raise ValueError("Select at least one Custom page first.")
-            path = filedialog.asksaveasfilename(title="Export selected custom meters", defaultextension=".json",
-                                                initialfile=meters_library.SELECTION_NAME, filetypes=[("Meters selection", "*.json")])
+                raise ValueError(t("Select at least one Custom page first."))
+            path = filedialog.asksaveasfilename(title=t("Export selected custom meters"), defaultextension=".json",
+                                                initialfile=meters_library.SELECTION_NAME, filetypes=[(t("Meters selection"), "*.json")])
             if path:
                 meters_library.write_selection(Path(path), bundle)
-                self.custom_status.configure(text=f"✓  Exported {len(bundle['items'])} selected pages as a backup file. The car does not read it.", fg=OK)
+                self.custom_status.configure(text=t(f"✓  Exported {len(bundle['items'])} selected pages as a backup file. The car does not read it."), fg=OK)
         except Exception as error:
             messagebox.showerror("Custom meters export", str(error))
 
@@ -1368,7 +1369,7 @@ class App(tk.Tk):
     def target(self):
         info = self.chosen_drive()
         if info is None:
-            messagebox.showerror("MiatOff", "Choose the USB stick first.")
+            messagebox.showerror("MiatOff", t("Choose the USB stick first."))
             return None
         return Path(info.root)
 
@@ -1391,24 +1392,24 @@ class App(tk.Tk):
         except stickkit.StickError as error:
             messagebox.showerror("MiatOff", str(error).removeprefix("ERROR: "))
         except Exception as error:  # surfaced to the user, never silent
-            messagebox.showerror("MiatOff", f"{type(error).__name__}: {error}")
+            messagebox.showerror("MiatOff", t(f"{type(error).__name__}: {error}"))
 
     def _start_build(self, target, checking):
         choices = {} if checking else self.choices()
         if not checking and not has_changes(choices):
-            messagebox.showerror("MiatOff", "Choose at least one tweak to install or remove.")
+            messagebox.showerror("MiatOff", t("Choose at least one tweak to install or remove."))
             return
-        summary = "" if checking else "\n\n" + "\n".join(f"{action}: {title}" for action, title in stickflow.change_lines(choices, self.states))
+        summary = "" if checking else "\n\n" + "\n".join(f"{t(action)}: {t(title)}" for action, title in stickflow.change_lines(choices, self.states))
         custom, note = self.custom_selection(choices)
         if custom:
-            summary += (f"\nCustom pages: {len(custom['items'])} (shown under Applications > Meters > CUSTOM)"
+            summary += (t(f"\nCustom pages: {len(custom['items'])} (shown under Applications > Meters > CUSTOM)")
                         if choices.get("meters") == "install" else
-                        f"\nCustom pages: {len(custom['items'])} included, so a Meters already on the car "
-                        "is not reported as outdated")
-        summary += note
+                        t(f"\nCustom pages: {len(custom['items'])} included, so a Meters already on the car "
+                        "is not reported as outdated"))
+        summary += t(note)
         reason = None if checking else self._home_reason()
         if reason:
-            messagebox.showerror("MiatOff", reason)
+            messagebox.showerror("MiatOff", t(reason))
             return
         home = self.home_selection()
         line = None if checking else self._home_line()
@@ -1424,13 +1425,13 @@ class App(tk.Tk):
                 self._home_mark = ""
         car = self.car_selection()
         if not checking and choices.get("meters") == "install":
-            summary += "\n" + stickflow.car_line(self.car_profile.get())
-            summary += "\n" + stickflow.sound_line((car or {}).get("shiftSound"))
+            summary += "\n" + t(stickflow.car_line(self.car_profile.get()))
+            summary += "\n" + t(stickflow.sound_line((car or {}).get("shiftSound")))
         # The car on the stick, remembered once it is written (so a changed car setup is noticed).
         self._car_mark = (car,) if not checking and choices.get("meters") == "install" else None
         sensor_color = self.sensor_color_selection(choices)
         if not checking and choices.get("sensors") == "install":
-            summary += "\n" + stickflow.sensor_color_line(sensor_color)
+            summary += "\n" + t(stickflow.sensor_color_line(sensor_color))
         self._sensor_mark = (
             (sensor_color,) if not checking and choices.get("sensors") == "install" else
             (None,) if not checking and choices.get("sensors") == "remove" else None
@@ -1438,10 +1439,10 @@ class App(tk.Tk):
         kit = self.kit(custom, home, car, sensor_color)
         previous = stickwriter.replaces(target, kit.id_name)
         if previous:
-            summary += (f"\n\nThis USB stick holds the MiatOff {previous} files. They will be replaced; "
-                        "check results and logs on the stick stay.")
-        what = "the read-only check" if checking else "these changes"
-        if not messagebox.askyesno("MiatOff", f"Write {what} to the USB stick {target}?{summary}"):
+            summary += (t(f"\n\nThis USB stick holds the MiatOff {previous} files. They will be replaced; "
+                        "check results and logs on the stick stay."))
+        what = t("the read-only check") if checking else t("these changes")
+        if not messagebox.askyesno("MiatOff", t(f"Write {what} to the USB stick {target}?{summary}")):
             return
         plan = None if checking else make_plan(choices)
 
@@ -1459,7 +1460,7 @@ class App(tk.Tk):
             self.show_failure(error)
             return
         if checking:
-            self.check_made.configure(text="✓  USB ready. Eject it safely, then take it to the car.")
+            self.check_made.configure(text=t("✓  USB ready. Eject it safely, then take it to the car."))
         else:
             self.stick_ready = True
             self.prepared = prepared  # what "Verify USB" compares a re-plugged stick with
@@ -1505,7 +1506,7 @@ class App(tk.Tk):
             lines = [f"{kind.lower()}: {name[:60]}" for kind, name in problems[:VERIFY_DETAILS]]
             if len(problems) > VERIFY_DETAILS:
                 lines.append(f"... and {len(problems) - VERIFY_DETAILS} more")
-            messagebox.showerror("MiatOff", "This USB stick does not match this version of MiatOff." + note, detail="\n".join(lines))
+            messagebox.showerror("MiatOff", t("This USB stick does not match this version of MiatOff.") + note, detail="\n".join(lines))
         else:
             self.notice = ("✓  The USB stick is correct.", OK)
 
@@ -1527,7 +1528,7 @@ class App(tk.Tk):
             return
         colour = {"ok": OK, "warn": WARN}.get(result["kind"], BAD)
         icon = "✓" if result["kind"] == "ok" else "!"
-        self.verify_result.configure(text=f"{icon}  {result['title']} {result['body']}", fg=colour)
+        self.verify_result.configure(text=f"{icon}  {t(result['title'])} {t(result['body'])}", fg=colour)
 
     def custom_selection(self, choices: dict):
         """(selection bundle or None, note). A library that cannot be read blocks a Meters build, but not any
@@ -1539,7 +1540,7 @@ class App(tk.Tk):
         except Exception as error:
             if choices.get("meters") == "install":
                 raise
-            return None, f"\nCustom pages could not be read ({error}); this stick has none."
+            return None, t(f"\nCustom pages could not be read ({error}); this stick has none.")
         return (bundle if bundle["items"] else None), ""
 
     def build(self):
@@ -1552,10 +1553,13 @@ class App(tk.Tk):
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description="MiatOff desktop builder")
+    parser.add_argument("--lang", choices=("en", "ko"), help="Builder language (default: system locale, or MIATOFF_LANG)")
     parser.add_argument("--designer", action="store_true", help="Open the Custom meters library section")
     parser.add_argument("--menu", action="store_true", help="Open the Home menu designer section")
     parser.add_argument("--selftest", type=Path, metavar="FILE", help="Check the installation and write a report; no window")
     args = parser.parse_args()
+    if args.lang:
+        set_language(args.lang)
     if args.selftest:
         sys.exit(selftest(args.selftest))
     app = App()

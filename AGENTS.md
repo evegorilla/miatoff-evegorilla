@@ -39,7 +39,9 @@ for what the project does, then this file for how to change it safely.
   regenerate it from the Python implementation in the tests (`sm_table()`) and keep both in agreement.
 - **Shell code must run on BusyBox 1.19 ash:** no bashisms, mind `awk`, `$(( ))` and `local`. Functions called inside
   `$(...)` must not print logs to stdout (use `>&2`), or the log text becomes their result.
-- All user-facing text is English. Files use LF line endings (`.gitattributes`).
+- User-facing text is English in code; the PC builder localises it through `tools/i18n.py` (Korean table, English
+  fallback; `--lang ko` / `MIATOFF_LANG=ko`). In-car dialog text stays English (button labels are matched by the
+  installer logic). Files use LF line endings (`.gitattributes`).
 - Keep third-party notices intact (`NOTICE`, the vendored TouchTune zip is unmodified on purpose).
 
 ## Running the tests
