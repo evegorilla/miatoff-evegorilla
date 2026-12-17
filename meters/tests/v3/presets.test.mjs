@@ -113,7 +113,7 @@ test("every model and market in the picker has a preset", () => {
 test("market and model filter the configurations and an ambiguous drivetrain needs a choice", () => {
   const jp = resolveChoices({ market: "JP" });
   assert.deepEqual(jp.options.model, Object.keys(VEHICLE_MODELS));
-  assert.deepEqual(jp.options.market, ["EU", "UK", "US", "JP"]);
+  assert.deepEqual(jp.options.market, ["EU", "UK", "US", "JP", "KR"]);
   const euMazda3 = resolveChoices({ market: "EU", model: "Mazda3" }).preset;
   assert.equal(euMazda3.generation, "BM");
   assert.equal(euMazda3.finalDrive, 3.619);
