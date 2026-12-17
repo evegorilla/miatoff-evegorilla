@@ -41,8 +41,8 @@
         ['battery',  'Battery_StateOfCharge',      'vdm_vdt_current_data', 1,     0],              // reads 0 on ND1
         ['fuel',     'FuelGaugePosition',          'vdm_vdt_current_data', 100 / 181, 0],          // full ≈ 181 (MZD_Speedometer says 184), not linear in litres
         ['slope',    'DR_Slope',                   'vdm_vdt_current_data', 1,     0],              // live, scale unknown
-        ['trip',     'PID_Drv1Dstnc_curr',         'vdm',                  1,     0],
-        ['econ',     'Drv1AvlFuelE',               'vdm',                  1,     0]
+        ['trip',     'PID_Drv1Dstnc_curr',         'vdm',                  0.01,  0],              // raw = 10 m units (162 -> 1.62 km, checked in car 2026-12-18)
+        ['econ',     'Drv1AvlFuelE',               'vdm',                  0.1,   0]               // raw = 0.1 L/100km units (91 -> 9.1, checked in car 2026-12-18)
     ];
 
     var byKey = {}, byField = {}, i, c;

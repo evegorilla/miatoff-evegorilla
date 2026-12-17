@@ -195,7 +195,7 @@
             ['iat',     'INTAKE AIR', ul('iat'),         0, plain,      10],
             ['outside', 'OUTSIDE',    ul('outside'),     1, plain,      5],
             ['fuel',    'FUEL',       '%',               0, lowCol(15), 5],
-            ['trip',    'TRIP',       ul('trip'),        0, plain,      1],
+            ['trip',    'TRIP',       ul('trip'),        1, plain,      1],
             ['econ',    'AVG FUEL',   ulShort('econ'),   1, plain,      2]
         ];
         function tileFormat(key, dec) {
