@@ -161,7 +161,7 @@ const y2077 = {
     // Footer: a rule with an angled end and a short hazard strip.
     c.fillStyle = P.Y; poly(c, [[0, 440], [560, 440], [552, 444], [0, 444]]); c.fill();
     hazard(c, 0, 452, 220, 14, P.Y, P.K);
-    c.font = '12px "MO Mono"'; c.fillStyle = P.DIM; c.fillText("NODE 74.00.324 · LINK STABLE", 240, 464);
+    c.font = '12px "MO Mono"'; c.fillStyle = P.DIM; c.fillText("NODE 74.00.324 · LINK STABLE · v1.0.5-rc.1-ko.2", 240, 464);
     c.globalAlpha = 0.06; c.font = '220px "MO Condensed"'; c.fillStyle = P.Y; c.textAlign = "right"; c.fillText("2077", 800, 470);
     c.globalAlpha = 1; c.textAlign = "left";
     scanlines(c, 800, 480, 0.18);
