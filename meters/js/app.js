@@ -218,6 +218,32 @@
         };
     }
 
+    // ================================================================== tires (TPMS bridge)
+    // Pressure (bar, big) and temperature (°C, under it) per sensor 1-4 from the CPDAY10 bridge
+    // (bridge/ in this repo). Without the bridge the tiles show '--'. Sensor-to-wheel mapping is
+    // unverified, so the labels stay TIRE 1-4 until it is checked in the car (bridge/README.md).
+    function tiresPage() {
+        function pressCol(p) { return p === undefined || isNaN(p) ? C.text : (p < 1.6 ? C.red : (p < 1.9 ? C.amber : C.text)); }
+        var tiles = [], i, w = 380, h = 212;
+        for (i = 0; i < 4; i++) {
+            tiles.push({ p: 'tireP' + (i + 1), t: 'tireT' + (i + 1),
+                tile: new G.Tile({ x: 16 + (i % 2) * (w + 12), y: 14 + Math.floor(i / 2) * (h + 12),
+                    w: w, h: h, label: 'TIRE ' + (i + 1), unit: 'bar', dec: 2, color: pressCol, span: 0.2 }) });
+        }
+        return {
+            name: 'TIRES',
+            drawStatic: function (ctx) { for (var k = 0; k < tiles.length; k++) tiles[k].tile.drawStatic(ctx); },
+            draw: function (ctx) {
+                for (var k = 0; k < tiles.length; k++) {
+                    var d = tiles[k];
+                    d.tile.draw(ctx, v[d.p], hist[d.p]);
+                    text(ctx, fmt(v[d.t], 0) + ' °C', d.tile.x + 18, d.tile.y + 148, 34, C.dim, 'left', true);
+                }
+            },
+            animating: function () { return false; }
+        };
+    }
+
     // ================================================================== track day
     // Session state for the track pages: maxima since the last reset, and a lap timer that is triggered by a
     // tap at the start/finish line (automatic GPS laps need GPS in the collector first).
@@ -522,7 +548,7 @@
     var stage = $('stage'), bctx = $('bg').getContext('2d'), fctx = $('fg').getContext('2d');
     var dyn = dynamicsPage(), power = powerPage();
     var SETS = {
-        street: [drivePage(), dyn, power, infoPage()],
+        street: [drivePage(), dyn, power, infoPage(), tiresPage()],
         track: [trackPage(), lapPage(), dyn, power, sessionPage()]
     };
     // Pedal history for the 2077 G-FORCE chart: throttle %, or braking as a negative % of 1 g.

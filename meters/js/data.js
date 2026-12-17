@@ -42,7 +42,18 @@
         ['fuel',     'FuelGaugePosition',          'vdm_vdt_current_data', 100 / 181, 0],          // full ≈ 181 (MZD_Speedometer says 184), not linear in litres
         ['slope',    'DR_Slope',                   'vdm_vdt_current_data', 1,     0],              // live, scale unknown
         ['trip',     'PID_Drv1Dstnc_curr',         'vdm',                  0.01,  0],              // raw = 10 m units (162 -> 1.62 km, checked in car 2026-12-18)
-        ['econ',     'Drv1AvlFuelE',               'vdm',                  0.1,   0]               // raw = 0.1 L/100km units (91 -> 9.1, checked in car 2026-12-18)
+        ['econ',     'Drv1AvlFuelE',               'vdm',                  0.1,   0],              // raw = 0.1 L/100km units (91 -> 9.1, checked in car 2026-12-18)
+        // Tire pressure (bar) and temperature (°C) per sensor 1-4, from the CPDAY10 TPMS bridge
+        // (bridge/ in this repo: OBDLink MX+ -> phone -> collector merge). The bridge sends scaled
+        // values; wheel position mapping of sensors 1-4 is not yet verified in the car.
+        ['tireP1',   'TireP1',                     'bridge',               1,     0],
+        ['tireP2',   'TireP2',                     'bridge',               1,     0],
+        ['tireP3',   'TireP3',                     'bridge',               1,     0],
+        ['tireP4',   'TireP4',                     'bridge',               1,     0],
+        ['tireT1',   'TireT1',                     'bridge',               1,     0],
+        ['tireT2',   'TireT2',                     'bridge',               1,     0],
+        ['tireT3',   'TireT3',                     'bridge',               1,     0],
+        ['tireT4',   'TireT4',                     'bridge',               1,     0]
     ];
 
     var byKey = {}, byField = {}, i, c;
@@ -256,7 +267,9 @@
             load: Math.min(100, 8 + s.thr * 0.9 + n(3)),
             coolant: s.coolant, iat: 31 + s.thr * 0.04 + n(0.3), outside: 17.5,
             battery: 84 + n(0.5), fuel: s.fuel, slope: 2.5 * Math.sin(s.t / 9),
-            trip: s.trip, econ: s.econ
+            trip: s.trip, econ: s.econ,
+            tireP1: 2.31, tireP2: 2.29, tireP3: 2.34, tireP4: 2.30,
+            tireT1: 24, tireT2: 25, tireT3: 31, tireT4: 30
         });
     };
 
