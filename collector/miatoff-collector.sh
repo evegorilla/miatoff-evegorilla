@@ -7,6 +7,10 @@
 # Slow (every SLOW_S seconds): one `smdb-read -n vdm_vdt_current_data` for the
 #   values that are not on D-Bus (temperatures, yaw rate, brake pressure,
 #   fuel level).
+# TPMS (every TPMS_S seconds, optional): tire pressure/temperature from the
+#   CPDAY10 bridge app (bridge/ in this repo) over Wi-Fi. The phone hotspot
+#   gateway is usually 192.168.43.1; the bridge serves Field=value lines at
+#   /live.txt. Absent bridge or Wi-Fi just leaves the tire tiles at '--'.
 #
 # Output: $OUT_DIR/live.txt, one "Field=value" per line with raw values and the
 # smdb field names, rewritten in place with LiveSeq as the last line. Fields
@@ -36,14 +40,19 @@ FLUSH_EVERY="${MO_FLUSH_EVERY:-30}"    # also write after this many signals with
 # Slow fields per smdb namespace: "namespace:field,field,...". One smdb-read
 # per namespace per round, one after the other.
 SLOW_SOURCES="vdm_vdt_current_data:EngClnt_Te_Actl,DR_IntakeAirTemp,Out-CarTemperature,YawRate,BrakePressure,FuelGaugePosition,DR_Slope vdm:PID_Drv1Dstnc_curr,Drv1AvlFuelE"
+TPMS_URL="${MO_TPMS_URL:-http://192.168.43.1:8765/live.txt}"
+TPMS_S="${MO_TPMS_S:-2}"
+WGET="${MO_WGET:-wget}"
 
 LIVE="$OUT_DIR/live.txt"
 SLOW="$OUT_DIR/slow.txt"
+TPMS="$OUT_DIR/tpms.txt"
 SLOW_RAW="$OUT_DIR/slow.raw"
 PIDFILE="$OUT_DIR/collector.pid"
 LOG="$OUT_DIR/collector.log"
 FIFO="$OUT_DIR/dbus.fifo"
 SLOW_PID=
+TPMS_PID=
 MON_PID=
 AWK_PID=
 RESTARTS=0
@@ -79,6 +88,26 @@ slow_loop() {
     done
 }
 
+# One fetch from the TPMS bridge; only TireP1-4/TireT1-4 lines are kept, so a
+# stray or hostile answer cannot inject other fields. On failure the old
+# file is dropped: stale tire values are worse than '--'.
+tpms_round() {
+    [ -n "$TPMS_URL" ] || return 0
+    if "$WGET" -q -T 2 -O - "$TPMS_URL" 2>/dev/null | \
+        awk '/^Tire[PT][1-4]=-?[0-9]+(\.[0-9]+)?$/ { print }' > "$TPMS.tmp" && [ -s "$TPMS.tmp" ]; then
+        mv -f "$TPMS.tmp" "$TPMS"
+    else
+        rm -f "$TPMS.tmp" "$TPMS"
+    fi
+}
+
+tpms_loop() {
+    while :; do
+        tpms_round
+        sleep "$TPMS_S"
+    done
+}
+
 # dbus-monitor text -> live.txt. Values of the last signal of each kind are
 # kept; the file is rewritten on every vehicle-speed signal (~10 Hz) or after
 # FLUSH_EVERY other signals, with slow.txt appended.
@@ -105,7 +134,7 @@ fast_pipeline() {
 }
 
 fast_awk() {
-    awk -v out="$LIVE" -v slow="$SLOW" -v every="$FLUSH_EVERY" '
+    awk -v out="$LIVE" -v slow="$SLOW" -v tpms="$TPMS" -v every="$FLUSH_EVERY" '
         # Rewritten in place, LiveSeq last. No tmp + mv: that forked sh and mv
         # about 10 times a second, and at nice 5 next to a busy Opera the
         # collector then fell seconds behind the D-Bus stream (docs/15).
@@ -116,6 +145,8 @@ fast_awk() {
             for (k in val) printf "%s=%s\n", k, val[k] > out
             while ((getline line < slow) > 0) print line > out
             close(slow)
+            while ((getline line < tpms) > 0) print line > out
+            close(tpms)
             printf "LiveSeq=%d\n", seq > out
             close(out)
         }
@@ -163,8 +194,9 @@ stop() {
     log "stopping"
     [ -z "$MON_PID" ] || kill "$MON_PID" 2>/dev/null         # awk then sees end of input, flushes, exits
     [ -z "$SLOW_PID" ] || kill "$SLOW_PID" 2>/dev/null       # the loop only, never smdb-read
+    [ -z "$TPMS_PID" ] || kill "$TPMS_PID" 2>/dev/null
     [ -z "$AWK_PID" ] || wait "$AWK_PID" 2>/dev/null
-    rm -f "$PIDFILE" "$SLOW.tmp" "$FIFO"
+    rm -f "$PIDFILE" "$SLOW.tmp" "$TPMS.tmp" "$FIFO"
     exit 0
 }
 
@@ -180,6 +212,7 @@ log "started (bus $BUS, slow every ${SLOW_S}s)"
 
 if [ "$ONESHOT" = 1 ]; then
     slow_round
+    tpms_round
     fast_pipeline
     rm -f "$PIDFILE"
     exit 0
@@ -188,6 +221,8 @@ fi
 trap stop TERM INT HUP
 slow_loop &
 SLOW_PID=$!
+tpms_loop &
+TPMS_PID=$!
 while :; do
     fast_pipeline
     RESTARTS=$((RESTARTS + 1))
