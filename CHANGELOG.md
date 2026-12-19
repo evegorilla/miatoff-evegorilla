@@ -8,6 +8,13 @@ tested on the MX-5; it never looks at the model, only at the firmware and the fi
 
 ## Unreleased
 
+## v1.0.5-rc.1-ko.7
+
+Korean fork build. Trip distance now converts miles to km (raw is 0.01 mile on this US car, verified
+2026-12-19: 18.7 shown was miles, now 30.1 km). Intake air temperature shows one decimal like outside
+temperature. Average fuel in km/L is the reciprocal of the L/100km value (6.5 L/100km = 15.4 km/L);
+reinstall Meters from the PC app to apply.
+
 ## v1.0.5-rc.1-ko.6
 
 Korean fork build. Collector now discovers the TPMS bridge automatically: last host that answered, the
