@@ -1058,8 +1058,10 @@
     // ------------------------------------------------------------------ go
     D.start(q.src || 'sim');
     $('src').innerHTML = D.sourceName;
-    // Start in the style menu, with the style used last time highlighted: press opens its page list on the page used
-    // last, press again opens that page. A link that names a style (?set=, e.g. for tests) opens it directly.
+    // Restore the page shown last time: the app is reloaded after the reverse camera or a phone
+    // call, and the driver should land back on the same gauge, not the style menu. The menu only
+    // shows on first run (nothing remembered) or with ?menu. A link that names a style (?set=,
+    // e.g. for tests) opens it directly.
     (function () {
         var set = SETS[q.set] ? q.set : null, page = parseInt(q.page, 10) || 0, lastSet, lastPage;
         if (q.menu !== undefined) set = null;
@@ -1067,6 +1069,10 @@
         try {
             lastSet = W.localStorage.getItem('miatoff.set');
             lastPage = parseInt(W.localStorage.getItem('miatoff.page'), 10) || 0;
+            if (SETS[lastSet] && q.menu === undefined) {
+                useSet(lastSet, lastPage >= 0 && lastPage < SETS[lastSet].length ? lastPage : 0);
+                return;
+            }
             if (SETS[lastSet]) {
                 setName = lastSet;
                 pages = SETS[lastSet];
