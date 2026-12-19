@@ -110,8 +110,11 @@ public class MainActivity extends Activity {
 
     private void requestBluetoothPermission() {
         if (Build.VERSION.SDK_INT >= 31
-                && checkSelfPermission("android.permission.BLUETOOTH_CONNECT") != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{"android.permission.BLUETOOTH_CONNECT"}, 1);
+                && (checkSelfPermission("android.permission.BLUETOOTH_CONNECT") != PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission("android.permission.BLUETOOTH_SCAN") != PackageManager.PERMISSION_GRANTED)) {
+            requestPermissions(new String[]{
+                    "android.permission.BLUETOOTH_CONNECT",
+                    "android.permission.BLUETOOTH_SCAN"}, 1);
         }
     }
 
@@ -195,7 +198,9 @@ public class MainActivity extends Activity {
                 setStatus("연결 중: " + device.getAddress());
                 socket = device.createRfcommSocketToServiceRecord(SPP);
                 BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-                if (adapter != null) adapter.cancelDiscovery();
+                if (adapter != null) {
+                    try { adapter.cancelDiscovery(); } catch (SecurityException ignored) { }
+                }
                 socket.connect();
                 InputStream in = socket.getInputStream();
                 OutputStream out = socket.getOutputStream();
