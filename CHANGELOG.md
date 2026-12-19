@@ -8,6 +8,12 @@ tested on the MX-5; it never looks at the model, only at the firmware and the fi
 
 ## Unreleased
 
+## v1.0.5-rc.1-ko.12
+
+Korean fork build. Built-in Meters sets all get a tire page: STREET and TRACK TIRES,
+CYBER TIRES, 2077 TIRES and 2077 NIGHT TIRES, each in its set's colours.
+Also fixes the designer tests for the new starter page counts.
+
 ## v1.0.5-rc.1-ko.11
 
 Korean fork build. Every custom starter style now has a tire page in its own colours
