@@ -8,6 +8,14 @@ tested on the MX-5; it never looks at the model, only at the firmware and the fi
 
 ## Unreleased
 
+## v1.0.5-rc.1-ko.6
+
+Korean fork build. Collector now discovers the TPMS bridge automatically: last host that answered, the
+phone-hotspot gateway, then ARP-table clients, so no fixed IP is needed when the phone joins the unit's own
+AP. Includes miatoff-wifi-ap-stick.zip: a USB stick that toggles the stock CMU Wi-Fi access point (open AP
+"CMU-<mac>", 192.168.53.1) for cars without Wi-Fi client mode; wireless CarPlay may drop while it is on.
+Reinstall Meters/collector from the PC app to update the collector in the car.
+
 ## v1.0.5-rc.1-ko.5
 
 Korean fork build. TPMS bridge fixes verified in the car (2026-12-19): BLUETOOTH_SCAN permission, three-step
