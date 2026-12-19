@@ -42,21 +42,26 @@ var PAGES = {
     street: [['DRIVE', 'tachometer, speed, gear (shift light), coolant, fuel'],
              ['G-METER', 'G-meter with trail, peak G, throttle, braking'],
              ['POWER', 'estimated PS / Nm and a dyno curve of the last full-throttle pull'],
-             ['INFO', 'temperatures, fuel, trip, average fuel use']],
+             ['INFO', 'temperatures, fuel, trip, average fuel use'],
+             ['TIRES', 'tire pressure psi and temperature per sensor']],
     track:  [['TRACK', 'full-width shift bar, giant gear, speed, rpm'],
              ['LAP', 'tap-to-lap timer, delta to best, last / best / top speed'],
              ['G-METER', 'same G-meter page'],
              ['POWER', 'same POWER page'],
-             ['SESSION', 'maxima since reset, laps, session time']],
+             ['SESSION', 'maxima since reset, laps, session time'],
+             ['TIRES', 'tire pressure psi and temperature per sensor']],
     cyber:  [['CYBER DRIVE', 'neon tach, speed, gear, coolant, fuel'],
              ['CYBER G', 'octagon G-meter, peak G, throttle, braking'],
-             ['CYBER TRACK', 'equaliser shift bar, giant gear, lap strip']],
+             ['CYBER TRACK', 'equaliser shift bar, giant gear, lap strip'],
+             ['CYBER TIRES', 'tire pressure psi and temperature per sensor']],
     y2077:  [['2077 DRIVE', 'rev ramp, speed, gear block, coolant, fuel'],
              ['2077 G-FORCE', 'boxed G-meter, peak G, 3 s pedal chart'],
-             ['2077 TRACK', 'shift bars, gear block, lap strip']],
+             ['2077 TRACK', 'shift bars, gear block, lap strip'],
+             ['2077 TIRES', 'tire pressure psi and temperature per sensor']],
     y2077n: [['2077 DRIVE', 'the 2077 pages in muted cyan'],
              ['2077 G-FORCE', 'the 2077 pages in muted cyan'],
-             ['2077 TRACK', 'the 2077 pages in muted cyan']]
+             ['2077 TRACK', 'the 2077 pages in muted cyan'],
+             ['2077 TIRES', 'the 2077 pages in muted cyan']]
 };
 Object.keys(PAGES).forEach(function (set) {
     PAGES[set].forEach(function (p, i) {
