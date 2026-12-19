@@ -454,6 +454,17 @@ export function starter(name = "Street") {
     ],
   };
   t.pages = (layouts[name] ?? layouts.Street)();
+  if (name === "2077") {
+    // Temperature widgets sit inside each tire box: declare the intentional overlaps,
+    // otherwise adding the telemetry page is rejected.
+    const tires = t.pages[1];
+    for (let i = 0; i < 4; i++)
+      tires.overlaps.push({
+        a: tires.widgets[i].id,
+        b: tires.widgets[i + 4].id,
+        reason: "Tire temperature inside pressure box",
+      });
+  }
   return t;
 }
 export function defaults() {
