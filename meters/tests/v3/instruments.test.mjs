@@ -83,9 +83,15 @@ test("every starter has its own valid layout without overlaps or undersized inst
     for (const pg of t.pages)
       pg.widgets.forEach((w, i) => {
         const [mw, mh] = M.registry[w.type].minSize;
-        assert.ok(w.w >= mw && w.h >= mh, `${name} ${pg.name} ${w.type} is undersized`);
-        for (const other of pg.widgets.slice(i + 1))
-          assert.ok(!M.intersects(w, other), `${name} ${pg.name}: ${w.type} overlaps ${other.type}`);
+        // Tire temperature sits small inside its pressure box (declared overlap).
+        const tireTemp = /^tireT/.test(w.signal ?? "");
+        assert.ok(tireTemp || (w.w >= mw && w.h >= mh), `${name} ${pg.name} ${w.type} is undersized`);
+        for (const other of pg.widgets.slice(i + 1)) {
+          const exempt = pg.overlaps.some(
+            (o) => (o.a === w.id && o.b === other.id) || (o.a === other.id && o.b === w.id),
+          );
+          assert.ok(exempt || !M.intersects(w, other), `${name} ${pg.name}: ${w.type} overlaps ${other.type}`);
+        }
       });
   }
   assert.equal(layouts.size, M.names.length, "each starter has a different layout");
