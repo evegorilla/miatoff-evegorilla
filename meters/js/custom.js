@@ -78,10 +78,18 @@
         gLong: { label: 'LONGITUDINAL G', unit: 'g', min: -2, max: 2 },
         throttle: { label: 'THROTTLE', unit: '%', min: 0, max: 100 },
         power: { label: 'POWER', unit: 'PS', min: 0, max: 200 },
-        torque: { label: 'TORQUE', unit: 'Nm', min: 0, max: 250 }
+        torque: { label: 'TORQUE', unit: 'Nm', min: 0, max: 250 },
+        tireP1: { label: 'TIRE 1', unit: 'psi', min: 0, max: 50, threshold: 28, direction: 'below' },
+        tireP2: { label: 'TIRE 2', unit: 'psi', min: 0, max: 50, threshold: 28, direction: 'below' },
+        tireP3: { label: 'TIRE 3', unit: 'psi', min: 0, max: 50, threshold: 28, direction: 'below' },
+        tireP4: { label: 'TIRE 4', unit: 'psi', min: 0, max: 50, threshold: 28, direction: 'below' },
+        tireT1: { label: 'TIRE 1 TEMP', unit: '°C', min: -20, max: 120 },
+        tireT2: { label: 'TIRE 2 TEMP', unit: '°C', min: -20, max: 120 },
+        tireT3: { label: 'TIRE 3 TEMP', unit: '°C', min: -20, max: 120 },
+        tireT4: { label: 'TIRE 4 TEMP', unit: '°C', min: -20, max: 120 }
     };
     var SIGNAL_KEYS = ['speed', 'rpm', 'gear', 'coolant', 'iat', 'outside', 'fuel', 'trip', 'consumption', 'gLat',
-        'gLong', 'throttle', 'power', 'torque'];
+        'gLong', 'throttle', 'power', 'torque', 'tireP1', 'tireP2', 'tireP3', 'tireP4', 'tireT1', 'tireT2', 'tireT3', 'tireT4'];
 
     // Units and their conversion are shared with the built-in styles (js/units.js).
     var U = W.MeterUnits, convert = U.convert;
@@ -1421,7 +1429,7 @@
             lastTable = table;
             st = {
                 time: now / 1000, wall: new Date().getTime(), speed: nul(v.speed), rpm: nul(v.rpm), gear: nul(A.gear(table)), coolant: nul(v.coolant), iat: nul(v.iat),
-                outside: nul(v.outside), fuel: nul(v.fuel), trip: nul(v.trip), consumption: nul(v.econ), throttle: nul(v.throttle),
+                outside: nul(v.outside), fuel: nul(v.fuel), trip: nul(v.trip), consumption: nul(v.econ), throttle: nul(v.throttle), tireP1: nul(v.tireP1), tireP2: nul(v.tireP2), tireP3: nul(v.tireP3), tireP4: nul(v.tireP4), tireT1: nul(v.tireT1), tireT2: nul(v.tireT2), tireT3: nul(v.tireT3), tireT4: nul(v.tireT4),
                 gLat: v.gLat === undefined ? null : sg * v.gLat, gLong: v.gLong === undefined ? null : -sg * v.gLong,
                 power: L.ps === undefined ? null : Math.max(0, L.ps), torque: L.nm === undefined ? null : Math.max(0, L.nm),
                 maxG: peakG, maxSpeed: s.maxSpeed, maxRpm: s.maxRpm, peaks: peaks, lows: lows, laps: s.laps,
@@ -1447,7 +1455,7 @@
             if (g > peakG) peakG = g;
             rec = {
                 time: t, speed: nul(v.speed), rpm: nul(v.rpm), gear: nul(A.gear(shownTable)), coolant: nul(v.coolant), iat: nul(v.iat),
-                outside: nul(v.outside), fuel: nul(v.fuel), trip: nul(v.trip), consumption: nul(v.econ), throttle: nul(v.throttle),
+                outside: nul(v.outside), fuel: nul(v.fuel), trip: nul(v.trip), consumption: nul(v.econ), throttle: nul(v.throttle), tireP1: nul(v.tireP1), tireP2: nul(v.tireP2), tireP3: nul(v.tireP3), tireP4: nul(v.tireP4), tireT1: nul(v.tireT1), tireT2: nul(v.tireT2), tireT3: nul(v.tireT3), tireT4: nul(v.tireT4),
                 gLat: v.gLat === undefined ? null : (felt ? -1 : 1) * v.gLat, gLong: v.gLong === undefined ? null : (felt ? 1 : -1) * v.gLong,
                 power: L.ps === undefined ? null : Math.max(0, L.ps), torque: L.nm === undefined ? null : Math.max(0, L.nm)
             };
@@ -1461,7 +1469,7 @@
         function trackPeaks() {
             var v = A.v, L = A.dyno.live, sg = felt ? -1 : 1, now = {
                 speed: nul(v.speed), rpm: nul(v.rpm), coolant: nul(v.coolant), iat: nul(v.iat), outside: nul(v.outside),
-                fuel: nul(v.fuel), trip: nul(v.trip), consumption: nul(v.econ), throttle: nul(v.throttle),
+                fuel: nul(v.fuel), trip: nul(v.trip), consumption: nul(v.econ), throttle: nul(v.throttle), tireP1: nul(v.tireP1), tireP2: nul(v.tireP2), tireP3: nul(v.tireP3), tireP4: nul(v.tireP4), tireT1: nul(v.tireT1), tireT2: nul(v.tireT2), tireT3: nul(v.tireT3), tireT4: nul(v.tireT4),
                 gLat: v.gLat === undefined ? null : sg * v.gLat, gLong: v.gLong === undefined ? null : -sg * v.gLong,
                 power: L.ps === undefined ? null : Math.max(0, L.ps), torque: L.nm === undefined ? null : Math.max(0, L.nm)
             }, k;
