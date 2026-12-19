@@ -8,6 +8,11 @@ tested on the MX-5; it never looks at the model, only at the firmware and the fi
 
 ## Unreleased
 
+## v1.0.5-rc.1-ko.13
+
+Korean fork build. Meters now restores the last shown page on reload (after the reverse
+camera or a phone call) instead of opening the style menu every time.
+
 ## v1.0.5-rc.1-ko.12
 
 Korean fork build. Built-in Meters sets all get a tire page: STREET and TRACK TIRES,
