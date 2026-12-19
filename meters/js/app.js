@@ -192,7 +192,7 @@
         var defs = [
             // key       label         unit     dec colour       min. sparkline span
             ['coolant', 'COOLANT',    ul('coolant'),     0, coolantCol, 10],
-            ['iat',     'INTAKE AIR', ul('iat'),         0, plain,      10],
+            ['iat',     'INTAKE AIR', ul('iat'),         1, plain,      10],
             ['outside', 'OUTSIDE',    ul('outside'),     1, plain,      5],
             ['fuel',    'FUEL',       '%',               0, lowCol(15), 5],
             ['trip',    'TRIP',       ul('trip'),        1, plain,      1],
