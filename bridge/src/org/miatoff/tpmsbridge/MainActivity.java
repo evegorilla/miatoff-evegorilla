@@ -38,7 +38,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * HTTP Field=value lines for the MiatOff collector on the CMU.
  *
  * ND instrument cluster (CAN 720, replies 728) service 0x22 identifiers:
- *   2A05-2A08  tire pressure sensors 1-4, 1 byte, bar = raw * 0.01373
+ *   2A05-2A08  tire pressure sensors 1-4, 1 byte, psi = raw * 0.19914 (raw unit ~0.1373 kPa; verified in car 2026-12-19, showed 2.36 bar with old scale)
  *   2A0A-2A0D  tire temperature sensors 1-4, 1 byte, degC = raw - 40 (provisional)
  * Sensor-to-wheel mapping is unverified; see bridge/README.md.
  */
@@ -196,12 +196,11 @@ public class MainActivity extends Activity {
             BluetoothSocket socket = null;
             try {
                 setStatus("연결 중: " + device.getAddress());
-                socket = device.createRfcommSocketToServiceRecord(SPP);
                 BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
                 if (adapter != null) {
                     try { adapter.cancelDiscovery(); } catch (SecurityException ignored) { }
                 }
-                socket.connect();
+                socket = connectSocket(device);
                 InputStream in = socket.getInputStream();
                 OutputStream out = socket.getOutputStream();
                 initElm(in, out);
@@ -223,8 +222,32 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Secure SPP first, then insecure SPP, then raw RFCOMM channel 1 (OBDLink quirks). */
+    private BluetoothSocket connectSocket(BluetoothDevice device) throws IOException {
+        IOException last = null;
+        for (int method = 0; method < 3; method++) {
+            BluetoothSocket socket = null;
+            try {
+                if (method == 0) socket = device.createRfcommSocketToServiceRecord(SPP);
+                else if (method == 1) socket = device.createInsecureRfcommSocketToServiceRecord(SPP);
+                else socket = (BluetoothSocket) device.getClass()
+                        .getMethod("createRfcommSocket", int.class).invoke(device, 1);
+                socket.connect();
+                setStatus("연결됨 (방식 " + (method + 1) + ") - 초기화 중");
+                return socket;
+            } catch (Exception e) {
+                last = e instanceof IOException ? (IOException) e : new IOException(String.valueOf(e));
+                if (socket != null) {
+                    try { socket.close(); } catch (IOException ignored) { }
+                }
+                try { Thread.sleep(1000); } catch (InterruptedException ie) { throw new IOException("interrupted"); }
+            }
+        }
+        throw last != null ? last : new IOException("연결 실패");
+    }
+
     private void initElm(InputStream in, OutputStream out) throws IOException {
-        command(in, out, "ATZ");      // reset
+        command(in, out, "ATZ", 8000); // reset (slow)
         command(in, out, "ATE0");     // echo off
         command(in, out, "ATL0");     // linefeeds off
         command(in, out, "ATS0");     // spaces off
@@ -245,7 +268,7 @@ public class MainActivity extends Activity {
             Integer raw = parsePidResponse(resp, pid);
             if (raw == null) continue;
             if (pid >= 0x2A05 && pid <= 0x2A08) {
-                pressure[pid - 0x2A05] = raw * 0.01373;
+                pressure[pid - 0x2A05] = raw * 0.19914; // psi
                 haveP[pid - 0x2A05] = true;
             } else {
                 temp[pid - 0x2A0A] = raw - 40;   // provisional scaling, verify in car
@@ -267,10 +290,14 @@ public class MainActivity extends Activity {
 
     /** Sends one ELM command and reads until the '>' prompt. */
     private String command(InputStream in, OutputStream out, String cmd) throws IOException {
+        return command(in, out, cmd, 4000);
+    }
+
+    private String command(InputStream in, OutputStream out, String cmd, long timeoutMs) throws IOException {
         out.write((cmd + "\r").getBytes("US-ASCII"));
         out.flush();
         StringBuilder sb = new StringBuilder();
-        long deadline = System.currentTimeMillis() + 4000;
+        long deadline = System.currentTimeMillis() + timeoutMs;
         int b;
         while (System.currentTimeMillis() < deadline) {
             if (in.available() == 0) {
