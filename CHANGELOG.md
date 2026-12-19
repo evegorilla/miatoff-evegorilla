@@ -8,6 +8,12 @@ tested on the MX-5; it never looks at the model, only at the firmware and the fi
 
 ## Unreleased
 
+## v1.0.5-rc.1-ko.14
+
+Korean fork build. Fix the Meters designer breaking on tire pages: tire signals now
+have captions and simulated sample values, so tire starter cards preview and add
+correctly instead of failing with a toLowerCase error.
+
 ## v1.0.5-rc.1-ko.13
 
 Korean fork build. Meters now restores the last shown page on reload (after the reverse
