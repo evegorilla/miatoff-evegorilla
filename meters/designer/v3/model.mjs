@@ -270,10 +270,11 @@ export const names = [
   "Minimal",
   "Neon",
   "Retro Digital",
+  "2077",
 ];
 export function starter(name = "Street") {
   const i = Math.max(0, names.indexOf(name)),
-    accent = ["#65e1c3", "#ffba55", "#e8d8af", "#cbd5e1", "#ed63ff", "#ff874c"][
+    accent = ["#65e1c3", "#ffba55", "#e8d8af", "#cbd5e1", "#ed63ff", "#ff874c", "#fcee0a"][
       i
     ];
   const night = {
@@ -320,6 +321,13 @@ export function starter(name = "Street") {
     pages: [],
   };
   if (name === "Neon") t.background.kind = "grid";
+  if (name === "2077") {
+    // Clone of the built-in 2077 style: yellow on black, red/cyan accents, angular.
+    t.background = { ...background(), kind: "grid", color: "#0b0b0c", color2: "#121210" };
+    t.style = { ...night, textColor: "#fcee0a", captionColor: "#ff003c", unitColor: "#02d7f2",
+      panelColor: "#121210", borderColor: "#fcee0a", font: "MO Condensed" };
+    t.dayStyle = { ...t.style };
+  }
   if (name === "Track") t.background.kind = "carbon";
   const make = (type, x, y, w, h, signal, size, label) => {
     const a = Object.assign(widget(type), { x, y, w, h, size });
@@ -406,6 +414,26 @@ export function starter(name = "Street") {
         variant(make("gmeter", 24, 40, 360, 416, null, 48), "octagon"),
         make("power", 408, 40, 368, 240, null, 32),
         variant(make("bar", 408, 304, 368, 152, "throttle", 32), "segmented"),
+      ]),
+    ],
+    "2077": () => [
+      page("2077 DRIVE", [
+        variant(make("bar", 24, 24, 752, 104, "rpm", 32), "segmented"),
+        make("number", 24, 152, 368, 304, "speed", 160),
+        make("number", 408, 152, 368, 168, "gear", 110),
+        variant(make("number", 408, 336, 176, 120, "coolant", 44), "framed"),
+        variant(make("number", 600, 336, 176, 120, "fuel", 44), "framed"),
+      ]),
+      page("2077 TIRES", [
+        variant(make("number", 24, 24, 368, 200, "tireP1", 84), "framed"),
+        variant(make("number", 408, 24, 368, 200, "tireP2", 84), "framed"),
+        variant(make("number", 24, 240, 368, 200, "tireP3", 84), "framed"),
+        variant(make("number", 408, 240, 368, 200, "tireP4", 84), "framed"),
+        // Tire temperature, small, top-right corner of each box.
+        make("number", 272, 36, 108, 48, "tireT1", 30),
+        make("number", 656, 36, 108, 48, "tireT2", 30),
+        make("number", 272, 252, 108, 48, "tireT3", 30),
+        make("number", 656, 252, 108, 48, "tireT4", 30),
       ]),
     ],
     "Retro Digital": () => [

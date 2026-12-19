@@ -12,7 +12,7 @@ export const signals = {
     threshold: 105,
     direction: "above",
   },
-  iat: { label: "INTAKE AIR", unit: "°C", min: -20, max: 100, decimals: 0 },
+  iat: { label: "INTAKE AIR", unit: "°C", min: -20, max: 100, decimals: 1 },
   outside: { label: "OUTSIDE", unit: "°C", min: -20, max: 50, decimals: 1 },
   fuel: {
     label: "FUEL",
@@ -36,6 +36,14 @@ export const signals = {
   throttle: { label: "THROTTLE", unit: "%", min: 0, max: 100, decimals: 0 },
   power: { label: "POWER", unit: "PS", min: 0, max: 200, decimals: 0 },
   torque: { label: "TORQUE", unit: "Nm", min: 0, max: 250, decimals: 0 },
+  tireP1: { label: "TIRE 1", unit: "psi", min: 0, max: 50, decimals: 1, threshold: 28, direction: "below" },
+  tireP2: { label: "TIRE 2", unit: "psi", min: 0, max: 50, decimals: 1, threshold: 28, direction: "below" },
+  tireP3: { label: "TIRE 3", unit: "psi", min: 0, max: 50, decimals: 1, threshold: 28, direction: "below" },
+  tireP4: { label: "TIRE 4", unit: "psi", min: 0, max: 50, decimals: 1, threshold: 28, direction: "below" },
+  tireT1: { label: "TIRE 1 TEMP", unit: "°C", min: -20, max: 120, decimals: 0 },
+  tireT2: { label: "TIRE 2 TEMP", unit: "°C", min: -20, max: 120, decimals: 0 },
+  tireT3: { label: "TIRE 3 TEMP", unit: "°C", min: -20, max: 120, decimals: 0 },
+  tireT4: { label: "TIRE 4 TEMP", unit: "°C", min: -20, max: 120, decimals: 0 },
 };
 export const unitChoices = {
   speed: ["km/h", "mph"],
