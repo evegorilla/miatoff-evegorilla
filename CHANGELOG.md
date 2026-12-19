@@ -8,6 +8,13 @@ tested on the MX-5; it never looks at the model, only at the firmware and the fi
 
 ## Unreleased
 
+## v1.0.5-rc.1-ko.8
+
+Korean fork build. Custom designer gains a 2077 starter theme cloned from the built-in style (yellow on
+black, red/cyan accents) with 2077 DRIVE and 2077 TIRES pages. Tire pressure (psi, red below 28) and tire
+temperature are new custom signals; the TIRES page shows temperature small in each box's top-right corner.
+Includes the ko.7 trip/intake fixes.
+
 ## v1.0.5-rc.1-ko.7
 
 Korean fork build. Trip distance now converts miles to km (raw is 0.01 mile on this US car, verified
