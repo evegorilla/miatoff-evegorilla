@@ -639,9 +639,9 @@ def car_symbol(key, c):
 
 
 def build(existing):
-    maps = re.findall(r'  <symbol id="(?:eu|uk|us|jp|au|as)".*?</symbol>', existing, re.S)
-    if len(maps) != 6:
-        raise SystemExit("expected the six map symbols in " + str(OUT))
+    maps = re.findall(r'  <symbol id="(?:eu|uk|us|jp|kr|au|as)".*?</symbol>', existing, re.S)
+    if len(maps) != 7:
+        raise SystemExit("expected the seven map symbols in " + str(OUT))
     head = (
         '<svg xmlns="http://www.w3.org/2000/svg">\n'
         "  <!-- Car cards: made by tools/make_car_outlines.py (to scale from published dimensions).\n"
