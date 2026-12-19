@@ -8,6 +8,12 @@ tested on the MX-5; it never looks at the model, only at the firmware and the fi
 
 ## Unreleased
 
+## v1.0.5-rc.1-ko.11
+
+Korean fork build. Every custom starter style now has a tire page in its own colours
+(Street/Track/Classic Analog/Minimal/Neon/Retro Digital TIRES, plus the existing 2077 TIRES),
+with tire temperature small in each box corner.
+
 ## v1.0.5-rc.1-ko.10
 
 Korean fork build. Custom starters: added 2077 INFO (Street INFO page restyled in 2077 yellow)
