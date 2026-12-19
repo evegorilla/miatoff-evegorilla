@@ -151,17 +151,23 @@ def make_fixture(work: Path):
           'case "$2" in vdm_vdt_current_data) cat "$MO_DATA/cvd.txt" ;; vdm) cat "$MO_DATA/vdm.txt" ;; esac\n'
           'echo "done $2" >> "$MO_DATA/smdb.log"\n', 0o755)
     # wget: the CPDAY10 TPMS bridge answer, with junk lines that must be filtered out.
+    # Only the bridge host answers; anything else (the iPhone on the CarPlay
+    # AP, the hotspot gateway when the phone is not there) refuses.
     write(work / "bin/wget",
-          '#!/bin/sh\nprintf "TireP1=2.31\\nTireP2=2.29\\nTireT1=24\\nVehicleSpeed=99999\\nLiveSeq=7\\n"\n', 0o755)
+          '#!/bin/sh\nfor a in "$@"; do url=$a; done\necho "$url" >> "$MO_DATA/wget.log"\n'
+          'case "$url" in *bridge*|*192.168.53.77*) '
+          'printf "TireP1=2.31\\nTireP2=2.29\\nTireT1=24\\nVehicleSpeed=99999\\nLiveSeq=7\\n" ;; '
+          '*) exit 1 ;; esac\n', 0o755)
     shutil.copy(SCRIPT, work / "miatoff-collector.sh")
     (work / "out").mkdir()
 
 
 def start(work: Path, oneshot: bool, smdb_sleep: str = "", slow_s: str = "10", monitor: str = "dbus-monitor",
-          restart_s: str = "2"):
+          restart_s: str = "2", tpms_url: str = "http://bridge/live.txt"):
     env = {"MO_OUT_DIR": "W/out", "MO_DBUS_MONITOR": "W/bin/" + monitor, "MO_RESTART_S": restart_s, "MO_SMDB_READ": "W/bin/smdb-read",
            "MO_DATA": "W/data", "MO_ONESHOT": "1" if oneshot else "0", "MO_SMDB_SLEEP": smdb_sleep,
-           "MO_SLOW_S": slow_s, "MO_WGET": "W/bin/wget", "MO_TPMS_URL": "http://bridge/live.txt"}
+           "MO_SLOW_S": slow_s, "MO_WGET": "W/bin/wget", "MO_TPMS_URL": tpms_url,
+           "MO_ARP_FILE": "W/data/arp.txt"}
     if DOCKER_IMAGE:
         env = {k: v.replace("W/", "/w/") for k, v in env.items()}
         args = ["docker", "run", "--rm", "--name", f"mo-collector-{work.name}", "-v", f"{work}:/w"]
@@ -254,6 +260,25 @@ def main():
         smdb_log = (work / "data/smdb.log").read_text().split("\n")
         check([l for l in smdb_log if l] == ["start vdm_vdt_current_data", "done vdm_vdt_current_data",
                                              "start vdm", "done vdm"], f"one smdb-read per namespace, in turn: {smdb_log}")
+
+        # --- TPMS discovery: phone on the unit's CarPlay AP (DHCP address in
+        # the ARP table, no fixed URL). The iPhone entry refuses, the
+        # incomplete entry is skipped, the bridge answers.
+        work = base / "discover"
+        make_fixture(work)
+        write(work / "data/arp.txt",
+              "IP address       HW type     Flags       HW address            Mask     Device\n"
+              "192.168.53.10    0x1         0x2         aa:bb:cc:dd:ee:01     *        wlan0\n"
+              "192.168.53.99    0x1         0x0         00:00:00:00:00:00     *        wlan0\n"
+              "192.168.53.77    0x1         0x2         aa:bb:cc:dd:ee:02     *        wlan0\n")
+        proc = start(work, oneshot=True, tpms_url="")
+        out = proc.communicate(timeout=300)[0]
+        live = read_live(work)
+        tried = (work / "data/wget.log").read_text().splitlines() if (work / "data/wget.log").exists() else []
+        check(proc.returncode == 0 and live.get("TireP1") == "2.31",
+              f"TPMS bridge found via the ARP table ({live.get('TireP1')}, tried {tried})")
+        check(not any("192.168.53.99" in u for u in tried) and tried[-1] == "http://192.168.53.77:8765/live.txt",
+              f"incomplete ARP entries skipped, discovery stops at the bridge ({tried})")
 
         # --- running service: restart of dbus-monitor, single instance, clean stop
         work = base / "loop"
