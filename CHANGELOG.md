@@ -8,6 +8,13 @@ tested on the MX-5; it never looks at the model, only at the firmware and the fi
 
 ## Unreleased
 
+## v1.0.5-rc.1-ko.4
+
+Korean fork build. The Meters Designer car setup now actually offers the Korea market card (it was missing from
+the market list in ko.1-ko.3, so Korea could not be selected; km/L defaults apply). Includes the TPMS bridge
+BLUETOOTH_SCAN permission fix from ko.3 (APK attached). Not tested in a car yet. Windows: if SmartScreen says it
+protected your PC, choose **More info**, then **Run anyway**.
+
 ## v1.0.5-rc.1-ko.2
 
 Korean fork build. Everything in v1.0.5-rc.1-ko.1, plus a TIRES page in the STREET Meters set showing tire
