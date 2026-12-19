@@ -33,7 +33,16 @@ class CarOutlines(unittest.TestCase):
         defined = set(re.findall(r'<symbol id="([a-z0-9]+)"', svg))
         self.assertTrue(used, "no cards found in index.html")
         self.assertEqual(used - defined, set())
-        self.assertEqual(set(outlines.CARS) | {"eu", "uk", "us", "jp", "au", "as"}, defined)
+        self.assertEqual(set(outlines.CARS) | {"eu", "uk", "us", "jp", "kr", "au", "as"}, defined)
+
+    def test_every_market_has_a_card(self):
+        # A market in presets.mjs with no card in index.html can never be picked
+        # (Korea was missing this way while its presets and units existed).
+        presets = (ROOT / "meters" / "designer" / "v3" / "presets.mjs").read_text(encoding="utf-8")
+        units = re.search(r"export const MARKET_UNITS = \{(.*?)\n\};", presets, re.S).group(1)
+        markets = set(re.findall(r"^  ([A-Z]{2}):", units, re.M))
+        cards = set(re.findall(r'name="setup-market" value="([A-Z]{2})"', INDEX.read_text(encoding="utf-8")))
+        self.assertEqual(markets, cards)
 
     def test_cars_fit_the_box_at_one_scale(self):
         for key, car in outlines.CARS.items():
