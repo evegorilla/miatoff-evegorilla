@@ -136,6 +136,14 @@ export class Simulator {
         this.scenario === "braking" ? 0 : this.scenario === "idle" ? 0 : 95,
       power: ps,
       torque: rpm > 500 ? (ps * 0.73549875 * 9549) / rpm : 0,
+      tireP1: 34.2,
+      tireP2: 34.0,
+      tireP3: 33.8,
+      tireP4: 34.1,
+      tireT1: 24,
+      tireT2: 25,
+      tireT3: 23,
+      tireT4: 24,
       ...this.manual,
     };
     for (const signal of this.unavailable) values[signal] = null;

@@ -299,12 +299,20 @@ export function renderWidget(c, w, m, state, { measureOnly = false } = {}) {
           torque: "TORQUE",
           throttle: "THROTTLE",
           gear: "GEAR",
+          tireP1: "TIRE 1",
+          tireP2: "TIRE 2",
+          tireP3: "TIRE 3",
+          tireP4: "TIRE 4",
+          tireT1: "TIRE 1 TEMP",
+          tireT2: "TIRE 2 TEMP",
+          tireT3: "TIRE 3 TEMP",
+          tireT4: "TIRE 4 TEMP",
         }[w.signal]
       : w.label;
   if (
     w.unitPosition === "label" &&
     m.unitLabel &&
-    !caption.toLowerCase().endsWith(m.unitLabel.toLowerCase())
+    !(caption ?? "").toLowerCase().endsWith(m.unitLabel.toLowerCase())
   )
     caption += " " + m.unitLabel;
   if (
