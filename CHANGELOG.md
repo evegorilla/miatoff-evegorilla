@@ -8,6 +8,14 @@ tested on the MX-5; it never looks at the model, only at the firmware and the fi
 
 ## Unreleased
 
+## v1.0.5-rc.1-ko.5
+
+Korean fork build. TPMS bridge fixes verified in the car (2026-12-19): BLUETOOTH_SCAN permission, three-step
+RFCOMM connect fallback, and tire pressure now reported in psi (raw * 0.19914; it showed bar values before).
+Note: disconnect the iPhone OBD app first, the OBDLink accepts one connection. Includes the Korea market card
+from ko.4. Sensor-to-wheel mapping still unverified. Windows: if SmartScreen says it protected your PC, choose
+**More info**, then **Run anyway**.
+
 ## v1.0.5-rc.1-ko.4
 
 Korean fork build. The Meters Designer car setup now actually offers the Korea market card (it was missing from
