@@ -8,6 +8,11 @@ tested on the MX-5; it never looks at the model, only at the firmware and the fi
 
 ## Unreleased
 
+## v1.0.5-rc.1-ko.9
+
+Korean fork build. Fix: the 2077 telemetry (tires) starter page could not be added because the
+temperature widgets overlap the pressure boxes without declared overlap exemptions.
+
 ## v1.0.5-rc.1-ko.8
 
 Korean fork build. Custom designer gains a 2077 starter theme cloned from the built-in style (yellow on
