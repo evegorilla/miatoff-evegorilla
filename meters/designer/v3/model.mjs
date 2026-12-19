@@ -435,6 +435,23 @@ export function starter(name = "Street") {
         make("number", 272, 252, 108, 48, "tireT3", 30),
         make("number", 656, 252, 108, 48, "tireT4", 30),
       ]),
+      // Street INFO page restyled in 2077 yellow.
+      page("2077 INFO", [
+        variant(make("number", 24, 24, 240, 200, "coolant", 72), "framed"),
+        variant(make("number", 280, 24, 240, 200, "iat", 72), "framed"),
+        variant(make("number", 536, 24, 240, 200, "outside", 72), "framed"),
+        variant(make("number", 24, 240, 240, 200, "fuel", 72), "framed"),
+        variant(make("number", 280, 240, 240, 200, "trip", 72), "framed"),
+        variant(make("number", 536, 240, 240, 200, "consumption", 72), "framed"),
+      ]),
+      // Built-in 2077 G-FORCE page as a custom starter.
+      page("2077 G-FORCE", [
+        variant(make("gmeter", 24, 24, 400, 432, null, 48), "rounded"),
+        variant(make("number", 440, 24, 160, 120, "gLat", 48), "framed"),
+        variant(make("number", 616, 24, 160, 120, "gLong", 48), "framed"),
+        variant(make("bar", 440, 160, 336, 120, "throttle", 36), "segmented"),
+        variant(make("number", 440, 296, 336, 160, "speed", 72), "framed"),
+      ]),
     ],
     "Retro Digital": () => [
       page("DRIVE", [

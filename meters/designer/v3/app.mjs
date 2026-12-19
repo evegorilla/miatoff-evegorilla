@@ -657,7 +657,7 @@ function galleries() {
     for (const [index, page] of source.pages.entries()) {
       card(
         $("page-starters"),
-        `${name} ${index === 0 ? "driving" : "telemetry"}`,
+        page.name,
         (c) => {
           c.save();
           c.scale(0.3, 0.3);

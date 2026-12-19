@@ -54,9 +54,7 @@ export function addPage(project, page) {
 export function pageFromStarter(name = null, index = 0) {
   const source = M.starter(name ?? "Street");
   const page = M.clone(source.pages[index]);
-  page.name = name
-    ? `${name} ${index === 0 ? "driving" : "telemetry"}`
-    : "Untitled page";
+  page.name = name ? page.name : "Untitled page";
   page.style = M.clone(source.style);
   page.dayStyle = M.clone(source.dayStyle);
   page.background = M.clone(source.background);
