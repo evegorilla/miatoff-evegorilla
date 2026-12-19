@@ -331,7 +331,7 @@
     })();
 
     W.MeterSets = W.MeterSets || {};
-    function pages(A, P) { Damage.build(); return [drive(A, P), gforce(A, P), track(A, P)]; }
+    function pages(A, P) { Damage.build(); return [drive(A, P), gforce(A, P), track(A, P), A.tiresPage(P.Y, '2077 TIRES')]; }
     W.MeterSets.y2077 = function (A) { return pages(A, PAL.yellow); };
     W.MeterSets.y2077n = function (A) { return pages(A, PAL.night); };
     W.MeterSets.y2077Damage = Damage;

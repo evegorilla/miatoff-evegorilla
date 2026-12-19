@@ -266,5 +266,5 @@
     }
 
     W.MeterSets = W.MeterSets || {};
-    W.MeterSets.cyber = function (A) { return [drive(A), gforce(A), track(A)]; };
+    W.MeterSets.cyber = function (A) { return [drive(A), gforce(A), track(A), A.tiresPage('#19e3ff', 'CYBER TIRES')]; };
 })(window);

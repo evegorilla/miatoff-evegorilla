@@ -222,8 +222,8 @@
     // Pressure (psi, big; bridge sends bar) and temperature (°C, under it) per sensor 1-4 from the CPDAY10 bridge
     // (bridge/ in this repo). Without the bridge the tiles show '--'. Sensor-to-wheel mapping is
     // unverified, so the labels stay TIRE 1-4 until it is checked in the car (bridge/README.md).
-    function tiresPage() {
-        function pressCol(p) { return p === undefined || isNaN(p) ? C.text : (p < 1.6 ? C.red : (p < 1.9 ? C.amber : C.text)); }
+    function tiresPage(accent, pageName) {
+        function pressCol(p) { return p === undefined || isNaN(p) ? (accent || C.text) : (p < 1.6 ? C.red : (p < 1.9 ? C.amber : (accent || C.text))); }
         var tiles = [], i, w = 380, h = 212;
         for (i = 0; i < 4; i++) {
             tiles.push({ p: 'tireP' + (i + 1), t: 'tireT' + (i + 1),
@@ -232,13 +232,13 @@
                     format: function (bar) { return fmt(bar * 14.5038, 1); } }) });
         }
         return {
-            name: 'TIRES',
+            name: pageName || 'TIRES',
             drawStatic: function (ctx) { for (var k = 0; k < tiles.length; k++) tiles[k].tile.drawStatic(ctx); },
             draw: function (ctx) {
                 for (var k = 0; k < tiles.length; k++) {
                     var d = tiles[k];
                     d.tile.draw(ctx, v[d.p], hist[d.p]);
-                    text(ctx, fmt(v[d.t], 0) + ' °C', d.tile.x + 18, d.tile.y + 148, 34, C.dim, 'left', true);
+                    text(ctx, fmt(v[d.t], 0) + ' °C', d.tile.x + 18, d.tile.y + 148, 34, accent || C.dim, 'left', true);
                 }
             },
             animating: function () { return false; }
@@ -550,7 +550,7 @@
     var dyn = dynamicsPage(), power = powerPage();
     var SETS = {
         street: [drivePage(), dyn, power, infoPage(), tiresPage()],
-        track: [trackPage(), lapPage(), dyn, power, sessionPage()]
+        track: [trackPage(), lapPage(), dyn, power, sessionPage(), tiresPage()]
     };
     // Pedal history for the 2077 G-FORCE chart: throttle %, or braking as a negative % of 1 g.
     var pedal = [], lastPedal = 0;
@@ -564,7 +564,7 @@
     // The cyberpunk sets (cyber.js, y2077.js) get the shared state through this object.
     var API = {
         v: v, num: num, fmt: fmt, G: G, RPM: RPM, sess: sess, pedal: pedal, gms: [dyn.gm],
-        felt: query().gm !== 'car', dyno: dyno, gear: derivedGear, du: du, ul: ul, units: UNITS, gearTable: gearTable, gearText: gearText, fmtLap: fmtLap, fmtDelta: fmtDelta
+        felt: query().gm !== 'car', tiresPage: tiresPage, dyno: dyno, gear: derivedGear, du: du, ul: ul, units: UNITS, gearTable: gearTable, gearText: gearText, fmtLap: fmtLap, fmtDelta: fmtDelta
     };
     function resetG() { for (var k = 0; k < API.gms.length; k++) API.gms[k].reset(); }
     (function () {
