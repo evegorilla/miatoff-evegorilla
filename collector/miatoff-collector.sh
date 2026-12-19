@@ -8,9 +8,12 @@
 #   values that are not on D-Bus (temperatures, yaw rate, brake pressure,
 #   fuel level).
 # TPMS (every TPMS_S seconds, optional): tire pressure/temperature from the
-#   CPDAY10 bridge app (bridge/ in this repo) over Wi-Fi. The phone hotspot
-#   gateway is usually 192.168.43.1; the bridge serves Field=value lines at
-#   /live.txt. Absent bridge or Wi-Fi just leaves the tire tiles at '--'.
+#   CPDAY10 bridge app (bridge/ in this repo) over Wi-Fi, serving
+#   Field=value lines at /live.txt on port 8765. Two topologies: the unit
+#   joins the phone hotspot (bridge at the gateway, usually 192.168.43.1),
+#   or the phone joins the unit's own CarPlay AP (no Wi-Fi client mode on
+#   some markets; the bridge then has a DHCP address, found via the ARP
+#   table). Absent bridge or Wi-Fi just leaves the tire tiles at '--'.
 #
 # Output: $OUT_DIR/live.txt, one "Field=value" per line with raw values and the
 # smdb field names, rewritten in place with LiveSeq as the last line. Fields
@@ -40,8 +43,10 @@ FLUSH_EVERY="${MO_FLUSH_EVERY:-30}"    # also write after this many signals with
 # Slow fields per smdb namespace: "namespace:field,field,...". One smdb-read
 # per namespace per round, one after the other.
 SLOW_SOURCES="vdm_vdt_current_data:EngClnt_Te_Actl,DR_IntakeAirTemp,Out-CarTemperature,YawRate,BrakePressure,FuelGaugePosition,DR_Slope vdm:PID_Drv1Dstnc_curr,Drv1AvlFuelE"
-TPMS_URL="${MO_TPMS_URL:-http://192.168.43.1:8765/live.txt}"
+TPMS_URL="${MO_TPMS_URL:-}"              # set: fetch only this URL; empty: discover (below)
 TPMS_S="${MO_TPMS_S:-2}"
+ARP_FILE="${MO_ARP_FILE:-/proc/net/arp}" # test hook; AP clients show up here
+TPMS_HOST=                               # last bridge host that answered
 WGET="${MO_WGET:-wget}"
 
 LIVE="$OUT_DIR/live.txt"
@@ -91,14 +96,35 @@ slow_loop() {
 # One fetch from the TPMS bridge; only TireP1-4/TireT1-4 lines are kept, so a
 # stray or hostile answer cannot inject other fields. On failure the old
 # file is dropped: stale tire values are worse than '--'.
+tpms_fetch() {   # $1 = URL; success leaves the filtered lines in $TPMS.tmp
+    "$WGET" -q -T 2 -O - "$1" 2>/dev/null | \
+        awk '/^Tire[PT][1-4]=-?[0-9]+(\.[0-9]+)?$/ { print }' > "$TPMS.tmp" && [ -s "$TPMS.tmp" ]
+}
+
 tpms_round() {
-    [ -n "$TPMS_URL" ] || return 0
-    if "$WGET" -q -T 2 -O - "$TPMS_URL" 2>/dev/null | \
-        awk '/^Tire[PT][1-4]=-?[0-9]+(\.[0-9]+)?$/ { print }' > "$TPMS.tmp" && [ -s "$TPMS.tmp" ]; then
-        mv -f "$TPMS.tmp" "$TPMS"
-    else
-        rm -f "$TPMS.tmp" "$TPMS"
+    local host seen=" " tried=0
+    if [ -n "$TPMS_URL" ]; then
+        if tpms_fetch "$TPMS_URL"; then mv -f "$TPMS.tmp" "$TPMS"; else rm -f "$TPMS.tmp" "$TPMS"; fi
+        return 0
     fi
+    # Discover: last host that answered, the phone-hotspot gateway, then
+    # every complete ARP entry (the phone on the unit's CarPlay AP; the
+    # iPhone is there too and simply refuses the connection). Capped so a
+    # busy network cannot stretch the round.
+    for host in $TPMS_HOST 192.168.43.1 \
+            $(awk 'NR > 1 && $3 != "0x0" && $4 != "00:00:00:00:00:00" { print $1 }' "$ARP_FILE" 2>/dev/null); do
+        case "$seen" in *" $host "*) continue ;; esac
+        seen="$seen$host "
+        tried=$((tried + 1))
+        [ "$tried" -le 8 ] || break
+        if tpms_fetch "http://$host:8765/live.txt"; then
+            TPMS_HOST=$host
+            mv -f "$TPMS.tmp" "$TPMS"
+            return 0
+        fi
+    done
+    TPMS_HOST=
+    rm -f "$TPMS.tmp" "$TPMS"
 }
 
 tpms_loop() {
