@@ -487,3 +487,7 @@ built-in TPMS bridge: an HTTP server on port 8765 that serves TireP values
 in bar, which fixes the 493 psi display bug. The separate TPMS bridge app is
 no longer needed when using the box app (it is still included for CMU-only
 users). Not yet tested in the car.
+
+## v1.0.5-rc.1-ko.17
+
+- Fix: tire pressure and temperature signals were missing from the UNITS validation in `tools/meters_library.py`, causing an "Invalid reading" error when sending custom pages with tire widgets.
