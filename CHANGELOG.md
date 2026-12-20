@@ -491,3 +491,7 @@ users). Not yet tested in the car.
 ## v1.0.5-rc.1-ko.17
 
 - Fix: tire pressure and temperature signals were missing from the UNITS validation in `tools/meters_library.py`, causing an "Invalid reading" error when sending custom pages with tire widgets.
+
+## v1.0.5-rc.1-ko.18
+
+- The custom 2077 DRIVE starter has been rebuilt to match the built-in 2077 DRIVE screen: new ramp2077 and blocks2077 bar variants, chamfer, tab and hazard shapes, and an inline number variant, with matching rendering in the designer and in the car.
