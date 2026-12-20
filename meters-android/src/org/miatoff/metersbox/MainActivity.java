@@ -48,18 +48,16 @@ import java.util.concurrent.atomic.AtomicLong;
  * SPP, decoded per MX5ND_6thGenMazda_HSCAN.dbc (CAN_DBC_6thGenMazda by
  * berumiya 990S labo, CC-BY 4.0; see CanDecoder.java):
  *
- *   Monitor bursts (~4.5 s): ATH1 + ATCAF0 (raw frames, no PCI stripping),
- *     pass filters STFPA <id>,7FF for CanDecoder.IDS (grouped-mask retry on
- *     OUT OF MEMORY), STM filtered monitor. Fast channels: rpm/speed/
- *     throttle (202, 167), gLong/brake (078), gLat/yaw (079), steer (082),
- *     gear (0FD), wheel speeds (215, speed fallback), fuel (09E),
- *     coolant/ambient (420), intake air (4FA).
- *   Between bursts (~0.5-1 s): ATCAF1 + ATH0 + STFA, then diagnostics for
- *     what CAN does not broadcast: load 0104, module voltage 0142 (status
- *     line only: the Meters "battery" channel is state-of-charge %, not
- *     volts), TPMS cluster 720/728 service 22 2A05-2A08/2A0A-2A0D (every
- *     other burst), and mode-01 fallbacks for coolant/intake/fuel/ambient
- *     if their CAN frames have been missing for 10 s.
+ *   Monitor bursts (v1.7, short): all 10 DBC IDs at once overflowed the
+ *     adapter buffer over Bluetooth (BUFFER FULL) and the diagnostic phase
+ *     after every burst froze the gauges for seconds. Now each ~500 ms
+ *     burst passes only the fast IDs (202 rpm/speed/throttle, 0FD gear)
+ *     plus one rotating slow group (078/079 g+brake+yaw, 082/215 steer+
+ *     wheels, 09E/420/4FA fuel+temps; 167 is redundant with 202 throttle),
+ *     reads in 8 KB chunks, and decodes at most one frame per ID per
+ *     30 ms (fast) / 80 ms (slow). Diagnostics (load 0104, voltage 0142
+ *     status-only, fuel rate, TPMS 720/728, stale-CAN mode-01 fallbacks)
+ *     run one task at a time every ~10 bursts, not after every burst.
  *   If three monitor bursts in a row see no frames at all (filters/monitor
  *     unsupported, or bus asleep), falls back to the v1.0 mode-01 polling
  *     loop until reconnect.
@@ -127,6 +125,9 @@ public class MainActivity extends Activity {
     private ServerSocket httpSocket;
     private Thread httpThread;
     private volatile double lastSpeedKmh = -1;
+    private final java.util.Map<Integer, Long> idDecodedAt =
+            new java.util.HashMap<Integer, Long>();
+    private long lastStatusAt = 0;
     private final java.util.Map<String, Long> channelSeenAt =
             new java.util.HashMap<String, Long>();
 
@@ -381,18 +382,34 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------ CAN monitor
 
-    /**
-     * Sets pass filters for the DBC IDs and raw-frame printing. Returns false
-     * if the adapter rejects the ST filter commands (caller falls back).
-     * On OUT OF MEMORY, retries with 4 grouped pattern/mask filters
-     * (0xx, 16x, 2xx, 4xx); the decoder ignores IDs it does not know.
-     */
-    private boolean setupMonitor(InputStream in, OutputStream out) throws IOException {
+    // Fast IDs pass every burst; one slow group rotates in per burst.
+    private static final int[] FAST_IDS = {0x202, 0x0FD};
+    private static final int[][] SLOW_GROUPS = {
+            {0x078, 0x079},          // gLong/brake, gLat/yaw
+            {0x082, 0x215},          // steer, wheel speeds
+            {0x09E, 0x420, 0x4FA},   // fuel, coolant/ambient, intake air
+    };
+
+    /** Raw-frame printing for STM; set once per canLoop entry / after diagnostics. */
+    private void setupMonitorBase(InputStream in, OutputStream out) throws IOException {
         command(in, out, "ATH1");     // headers on: lines are "<id><data hex>"
         command(in, out, "ATCAF0");   // raw CAN: do not strip a PCI byte that is not there
-        String r = command(in, out, "STFAC"); // clear all filters (also ends automatic filtering)
+        command(in, out, "STCMM0");   // silent monitoring: no ACKs of our own
+    }
+
+    /**
+     * Pass filters for one burst: fast IDs + one slow group. Returns false
+     * if the adapter rejects the ST filter commands (caller falls back).
+     * On OUT OF MEMORY, retries with grouped pattern/mask filters.
+     */
+    private boolean setupBurstFilters(InputStream in, OutputStream out, int group)
+            throws IOException {
+        String r = command(in, out, "STFAC"); // clear all filters
         if (!r.contains("OK")) return false;
-        for (int id : CanDecoder.IDS) {
+        java.util.List<Integer> ids = new java.util.ArrayList<Integer>();
+        for (int id : FAST_IDS) ids.add(id);
+        for (int id : SLOW_GROUPS[group]) ids.add(id);
+        for (int id : ids) {
             r = command(in, out, String.format(Locale.US, "STFPA %03X,7FF", id));
             if (r.contains("OUT OF MEMORY")) {
                 command(in, out, "STFAC");
@@ -401,11 +418,10 @@ public class MainActivity extends Activity {
                     r = command(in, out, "STFPA " + g[0] + "," + g[1]);
                     if (!r.contains("OK")) return false;
                 }
-                break;
+                return true;
             }
             if (!r.contains("OK")) return false;
         }
-        command(in, out, "STCMM0");   // silent monitoring: no ACKs of our own
         return true;
     }
 
@@ -419,18 +435,26 @@ public class MainActivity extends Activity {
 
     private void canLoop(InputStream in, OutputStream out) throws IOException {
         int emptyBursts = 0;
-        boolean tpmsTurn = false;
+        int group = 0;
+        int cycle = 0;
+        long burstMs = 500;
+        setupMonitorBase(in, out);
         while (running.get()) {
-            if (!setupMonitor(in, out)) {
+            if (!setupBurstFilters(in, out, group)) {
                 setStatus("CAN 필터 불가 - OBD 폴링으로 전환");
                 setupDiagnostics(in, out);
                 pollLoop(in, out);
                 return;
             }
-            int frames = monitorBurst(in, out, 4500);
+            group = (group + 1) % SLOW_GROUPS.length;
+            boolean[] bufferFull = new boolean[1];
+            int frames = monitorBurst(in, out, burstMs, bufferFull);
             if (!running.get()) return;
+            // Adapt: a full buffer means the stream still outruns Bluetooth.
+            if (bufferFull[0]) burstMs = Math.max(200, burstMs / 2);
+            else if (burstMs < 500) burstMs = Math.min(500, burstMs + 100);
             if (frames == 0) {
-                if (++emptyBursts >= 3) {
+                if (++emptyBursts >= 30) { // ~15 s of silence, not 3 long bursts
                     setStatus("CAN 프레임 없음 - OBD 폴링으로 전환");
                     setupDiagnostics(in, out);
                     pollLoop(in, out);
@@ -439,72 +463,93 @@ public class MainActivity extends Activity {
             } else {
                 emptyBursts = 0;
             }
-            setupDiagnostics(in, out);
-            diagnosticPhase(in, out, tpmsTurn);
-            tpmsTurn = !tpmsTurn;
-            if (lastVoltage > 0) {
-                setStatus(String.format(Locale.US, "CAN 수집 중 · %.1fV · 트립 %.1fkm", lastVoltage, tripEcon.tripKm()));
-            } else {
-                setStatus("CAN 수집 중");
+            // One diagnostic task every ~10 bursts (~5 s); gauges keep the
+            // fast IDs in between instead of freezing for a whole phase.
+            if (++cycle % 10 == 0) {
+                setupDiagnostics(in, out);
+                diagnosticTask(in, out, cycle / 10);
+                if (!running.get()) return;
+                setupMonitorBase(in, out);
+            }
+            long now = System.currentTimeMillis();
+            if (now - lastStatusAt > 2000) {
+                lastStatusAt = now;
+                if (lastVoltage > 0) {
+                    setStatus(String.format(Locale.US, "CAN 수집 중 · %.1fV · 트립 %.1fkm", lastVoltage, tripEcon.tripKm()));
+                } else {
+                    setStatus("CAN 수집 중");
+                }
             }
         }
     }
 
     /**
-     * One STM burst. Lines are "<3-hex id><data hex>" (ATH1, ATS0). Stops by
-     * sending a single character and waiting for STOPPED + prompt, per the
-     * OBDLink FRPM. BUFFER FULL ends the burst early; the next cycle restarts
-     * monitoring. Returns the number of decoded frames.
+     * One STM burst. Lines are "<3-hex id><data hex>" (ATH1, ATS0). Reads in
+     * chunks (byte-at-a-time could not drain the adapter), decodes at most
+     * one frame per ID per 30/80 ms, flushes every 50 ms. Stops by sending
+     * a single character and waiting for the prompt, per the OBDLink FRPM.
+     * BUFFER FULL ends the burst early and is reported via bufferFull[0]
+     * so the caller can shorten the next burst; no diagnostic phase runs.
+     * Returns the number of decoded frames.
      */
-    private int monitorBurst(InputStream in, OutputStream out, long durationMs) throws IOException {
+    private int monitorBurst(InputStream in, OutputStream out, long durationMs,
+                             boolean[] bufferFull) throws IOException {
         out.write("STM\r".getBytes("US-ASCII"));
         out.flush();
         int frames = 0;
         long deadline = System.currentTimeMillis() + durationMs;
         StringBuilder line = new StringBuilder();
-        boolean bufferFull = false;
-        while (running.get() && System.currentTimeMillis() < deadline && !bufferFull) {
+        byte[] chunk = new byte[8192];
+        while (running.get() && System.currentTimeMillis() < deadline && !bufferFull[0]) {
             if (in.available() == 0) {
                 try { Thread.sleep(2); } catch (InterruptedException e) { throw new IOException("interrupted"); }
                 continue;
             }
-            int b = in.read();
-            if (b < 0) throw new IOException("Bluetooth 연결 끊김");
-            if (b == '\r' || b == '\n') {
-                if (line.length() > 0) {
-                    String s = line.toString().trim();
-                    line.setLength(0);
-                    if (s.contains("BUFFER FULL")) bufferFull = true;
-                    else if (handleCanLine(s)) frames++;
+            int n = in.read(chunk);
+            if (n < 0) throw new IOException("Bluetooth 연결 끊김");
+            for (int i = 0; i < n; i++) {
+                char b = (char) chunk[i];
+                if (b == '\r' || b == '\n') {
+                    if (line.length() > 0) {
+                        String s = line.toString().trim();
+                        line.setLength(0);
+                        if (s.contains("BUFFER FULL")) bufferFull[0] = true;
+                        else if (handleCanLine(s)) frames++;
+                    }
+                } else if (b != '>') {
+                    line.append(b);
                 }
-            } else if (b != '>') {
-                line.append((char) b);
             }
             flush(false);
         }
-        // Stop monitoring: any single character, then wait for the prompt.
+        // Stop monitoring: any single character, then wait for the prompt,
+        // still decoding whatever frames were already in flight.
         out.write('x');
         out.flush();
-        long stopDeadline = System.currentTimeMillis() + 2000;
+        long stopDeadline = System.currentTimeMillis() + 1000;
         while (System.currentTimeMillis() < stopDeadline) {
             if (in.available() == 0) {
                 try { Thread.sleep(2); } catch (InterruptedException e) { throw new IOException("interrupted"); }
                 continue;
             }
-            int b = in.read();
-            if (b < 0) throw new IOException("Bluetooth 연결 끊김");
-            if (b == '>') break;
-            if (b == '\r' || b == '\n') {
-                if (line.length() > 0) {
-                    if (handleCanLine(line.toString().trim())) frames++;
-                    line.setLength(0);
+            int n = in.read(chunk);
+            if (n < 0) throw new IOException("Bluetooth 연결 끊김");
+            boolean prompt = false;
+            for (int i = 0; i < n; i++) {
+                char b = (char) chunk[i];
+                if (b == '>') { prompt = true; break; }
+                if (b == '\r' || b == '\n') {
+                    if (line.length() > 0) {
+                        if (handleCanLine(line.toString().trim())) frames++;
+                        line.setLength(0);
+                    }
+                } else {
+                    line.append(b);
                 }
-            } else {
-                line.append((char) b);
             }
+            if (prompt) break;
         }
         flush(true);
-        if (bufferFull) setStatus("CAN 버퍼 가득 - 모니터 재시작");
         return frames;
     }
 
@@ -512,15 +557,27 @@ public class MainActivity extends Activity {
     private boolean handleCanLine(String s) {
         if (s.length() < 5 || (s.length() % 2) == 0) return false; // 3 id + even data hex
         int id;
-        byte[] data;
         try {
             id = Integer.parseInt(s.substring(0, 3), 16);
+        } catch (NumberFormatException e) {
+            return false; // STOPPED, <DATA ERROR, etc.
+        }
+        // Decimate before the hex parse: fast IDs 30 ms, slow IDs 80 ms.
+        // The pending map only keeps the latest value anyway; parsing every
+        // 50-100 Hz frame just starves the Bluetooth drain.
+        long nowMs = System.currentTimeMillis();
+        Long lastAt = idDecodedAt.get(id);
+        long minGap = (id == 0x202 || id == 0x0FD) ? 30 : 80;
+        if (lastAt != null && nowMs - lastAt < minGap) return true;
+        idDecodedAt.put(id, nowMs);
+        byte[] data;
+        try {
             data = new byte[(s.length() - 3) / 2];
             for (int i = 0; i < data.length; i++) {
                 data[i] = (byte) Integer.parseInt(s.substring(3 + i * 2, 5 + i * 2), 16);
             }
         } catch (NumberFormatException e) {
-            return false; // STOPPED, <DATA ERROR, etc.
+            return false;
         }
         java.util.Map<String, Double> values = new LinkedHashMap<String, Double>();
         if (!CanDecoder.decode(id, data, values)) return false;
@@ -550,34 +607,47 @@ public class MainActivity extends Activity {
         return at == null || System.currentTimeMillis() - at > ms;
     }
 
-    /** Diagnostics between monitor bursts: load, voltage, TPMS, CAN fallbacks. */
-    private void diagnosticPhase(InputStream in, OutputStream out, boolean doTpms) throws IOException {
+    /**
+     * One diagnostic task per call (round-robin by seq), so a TPMS sweep or
+     * a NO DATA timeout never freezes the gauges for a whole phase.
+     * TPMS runs every 3rd task (~15 s); stale-CAN fallbacks ride along.
+     */
+    private void diagnosticTask(InputStream in, OutputStream out, int seq) throws IOException {
         diagCount++;
-        Integer load = mode01(in, out, 0x04, 1);
-        if (load != null) put("load", load * 100.0 / 255.0);
-        pollFuelRate(in, out);
-        Integer volts = mode01(in, out, 0x42, 2);
-        if (volts != null) lastVoltage = volts / 1000.0;
-        if (stale("coolant", 10000)) {
-            Integer v = mode01(in, out, 0x05, 1);
-            if (v != null) put("coolant", v - 40);
+        switch (seq % 3) {
+            case 0: {
+                Integer load = mode01(in, out, 0x04, 1);
+                if (load != null) put("load", load * 100.0 / 255.0);
+                pollFuelRate(in, out);
+                break;
+            }
+            case 1: {
+                Integer volts = mode01(in, out, 0x42, 2);
+                if (volts != null) lastVoltage = volts / 1000.0;
+                if (stale("coolant", 10000)) {
+                    Integer v = mode01(in, out, 0x05, 1);
+                    if (v != null) put("coolant", v - 40);
+                }
+                if (stale("iat", 10000)) {
+                    Integer v = mode01(in, out, 0x0F, 1);
+                    if (v != null) put("iat", v - 40);
+                }
+                if (stale("fuel", 10000)) {
+                    Integer v = mode01(in, out, 0x2F, 1);
+                    if (v != null) put("fuel", v * 100.0 / 255.0);
+                }
+                if (stale("outside", 10000)) {
+                    Integer v = mode01(in, out, 0x46, 1);
+                    if (v != null) put("outside", v - 40);
+                }
+                break;
+            }
+            default:
+                pollTpms(in, out);
+                break;
         }
-        if (stale("iat", 10000)) {
-            Integer v = mode01(in, out, 0x0F, 1);
-            if (v != null) put("iat", v - 40);
-        }
-        if (stale("fuel", 10000)) {
-            Integer v = mode01(in, out, 0x2F, 1);
-            if (v != null) put("fuel", v * 100.0 / 255.0);
-        }
-        if (stale("outside", 10000)) {
-            Integer v = mode01(in, out, 0x46, 1);
-            if (v != null) put("outside", v - 40);
-        }
-        if (doTpms) pollTpms(in, out);
         flush(true);
     }
-
 
     /** Functional OBD-II requests; ATAR clears any receive-address filter (ELM327/STN). */
     private void standardHeaders(InputStream in, OutputStream out) throws IOException {
@@ -726,16 +796,19 @@ public class MainActivity extends Activity {
         out.flush();
         StringBuilder sb = new StringBuilder();
         long deadline = System.currentTimeMillis() + timeoutMs;
-        int b;
+        byte[] chunk = new byte[4096];
         while (System.currentTimeMillis() < deadline) {
             if (in.available() == 0) {
-                try { Thread.sleep(5); } catch (InterruptedException e) { throw new IOException("interrupted"); }
+                try { Thread.sleep(2); } catch (InterruptedException e) { throw new IOException("interrupted"); }
                 continue;
             }
-            b = in.read();
-            if (b < 0) throw new IOException("Bluetooth 연결 끊김");
-            if (b == '>') return sb.toString();
-            sb.append((char) b);
+            int n = in.read(chunk);
+            if (n < 0) throw new IOException("Bluetooth 연결 끊김");
+            for (int i = 0; i < n; i++) {
+                char b = (char) chunk[i];
+                if (b == '>') return sb.toString();
+                sb.append(b);
+            }
         }
         throw new IOException(cmd + " 응답 시간 초과");
     }
@@ -779,10 +852,10 @@ public class MainActivity extends Activity {
                 .apply();
     }
 
-    /** Sends accumulated channels to MeterData.ingest(), at most every 100 ms unless forced. */
+    /** Sends accumulated channels to MeterData.ingest(), at most every 50 ms unless forced. */
     private void flush(boolean force) {
         long now = System.currentTimeMillis();
-        if (!force && now - lastFlush < 100) return;
+        if (!force && now - lastFlush < 50) return;
         feedTripEcon();
         saveTrip(false);
         final String js;
