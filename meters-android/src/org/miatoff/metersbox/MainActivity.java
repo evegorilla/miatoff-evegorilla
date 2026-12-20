@@ -20,16 +20,25 @@ import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * MiatOff Meters for an Android CarPlay AI box: the meters/ WebView UI plus an
@@ -69,6 +78,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * it only ambers the gear-box border. The DBC Clutch_Related signal
  * (0x165, 22|7) is undecoded, so it is not used.
  *
+ * TPMS bridge (v1.6): while the collector runs, an HTTP server on port
+ * 8765 serves /live.txt (TireP1-4 in bar, TireT1-4 degC, LiveSeq last)
+ * for the CMU collector, so the separate bridge/ app is not needed.
+ * NOTE: TireP is bar here; bridge v1.3 served psi, which the CMU
+ * built-in TIRES page then multiplied by 14.5038 again (~493 psi bug).
+ *
  * Tire pressure channel unit is bar (meters/js/data.js, simulator 2.31;
  * built-in TIRES page formats bar * 14.5038 as psi). Raw TPMS byte is
  * ~0.1373 kPa, so bar = raw * 0.01373. The custom pages expect psi in the
@@ -77,6 +92,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public class MainActivity extends Activity {
     private static final UUID SPP = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
+    private static final int HTTP_PORT = 8765;
     private static final int[] TPMS_PIDS = {0x2A05, 0x2A06, 0x2A07, 0x2A08, 0x2A0A, 0x2A0B, 0x2A0C, 0x2A0D};
 
     private WebView webView;
@@ -100,6 +116,16 @@ public class MainActivity extends Activity {
     private long lastTripSaveAt = 0;
     private int fuelRateMisses = 0, mafMisses = 0, diagCount = 0;
     private volatile int lastGear = -1;
+    // TPMS bridge state: latest values served at http://<box IP>:8765/live.txt
+    private final double[] tirePBar = new double[4];
+    private final double[] tireTDegC = new double[4];
+    private final boolean[] haveTireP = new boolean[4];
+    private final boolean[] haveTireT = new boolean[4];
+    private final AtomicLong liveSeq = new AtomicLong(0);
+    private volatile String liveText = "LiveSeq=0\n";
+    private volatile String bridgeInfo = "";
+    private ServerSocket httpSocket;
+    private Thread httpThread;
     private volatile double lastSpeedKmh = -1;
     private final java.util.Map<String, Long> channelSeenAt =
             new java.util.HashMap<String, Long>();
@@ -253,6 +279,7 @@ public class MainActivity extends Activity {
             return;
         }
         running.set(true);
+        startHttp();
         worker = new Thread(new Runnable() {
             @Override public void run() { collectorLoop(device); }
         }, "meters-collector");
@@ -262,6 +289,7 @@ public class MainActivity extends Activity {
 
     private void stopCollector() {
         running.set(false);
+        stopHttp();
         BluetoothSocket s = activeSocket;
         if (s != null) {
             try { s.close(); } catch (IOException ignored) { }
@@ -636,12 +664,22 @@ public class MainActivity extends Activity {
                 String resp = command(in, out, String.format(Locale.US, "22%04X", pid));
                 Integer raw = parseService22(resp, pid);
                 if (raw == null) continue;
-                if (pid <= 0x2A08) put("tireP" + (pid - 0x2A05 + 1), raw * 0.01373); // bar
-                else put("tireT" + (pid - 0x2A0A + 1), raw - 40); // degC, provisional as in bridge/
+                if (pid <= 0x2A08) {
+                    double bar = raw * 0.01373;
+                    tirePBar[pid - 0x2A05] = bar;
+                    haveTireP[pid - 0x2A05] = true;
+                    put("tireP" + (pid - 0x2A05 + 1), bar);
+                } else {
+                    tireTDegC[pid - 0x2A0A] = raw - 40; // degC, provisional as in bridge/
+                    haveTireT[pid - 0x2A0A] = true;
+                    put("tireT" + (pid - 0x2A0A + 1), raw - 40);
+                }
             }
         } finally {
             standardHeaders(in, out);
         }
+        liveText = TpmsBridge.formatLiveText(tirePBar, haveTireP, tireTDegC, haveTireT,
+                liveSeq.incrementAndGet());
         flush(true);
     }
 
@@ -768,6 +806,85 @@ public class MainActivity extends Activity {
         });
     }
 
+    // ------------------------------------------------------------------ TPMS bridge HTTP
+
+    private void startHttp() {
+        if (httpThread != null && httpThread.isAlive()) return;
+        httpThread = new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    httpSocket = new ServerSocket(HTTP_PORT);
+                    bridgeInfo = "브리지 " + localIps() + ":" + HTTP_PORT;
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() { updateUi(); }
+                    });
+                    while (running.get()) {
+                        final Socket client = httpSocket.accept();
+                        new Thread(new Runnable() {
+                            @Override public void run() { serve(client); }
+                        }).start();
+                    }
+                } catch (IOException e) {
+                    // Port in use (e.g. old bridge app still running): gauges
+                    // keep working, only the CMU bridge feed is unavailable.
+                    if (running.get()) {
+                        bridgeInfo = "브리지 포트 " + HTTP_PORT + " 사용 중";
+                        runOnUiThread(new Runnable() {
+                            @Override public void run() { updateUi(); }
+                        });
+                    }
+                }
+            }
+        }, "tpms-bridge-http");
+        httpThread.start();
+    }
+
+    private void stopHttp() {
+        bridgeInfo = "";
+        if (httpSocket != null) {
+            try { httpSocket.close(); } catch (IOException ignored) { }
+            httpSocket = null;
+        }
+    }
+
+    private void serve(Socket client) {
+        try {
+            BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(client.getInputStream(), "US-ASCII"));
+            String line = reader.readLine();
+            String path = "/";
+            if (line != null) {
+                String[] parts = line.split(" ");
+                if (parts.length >= 2) path = parts[1];
+            }
+            String body = path.startsWith("/live.txt") ? liveText
+                    : "MiatOff Meters TPMS bridge\n" + status + "\n\n" + liveText;
+            byte[] bytes = body.getBytes("UTF-8");
+            OutputStream out = client.getOutputStream();
+            String head = "HTTP/1.0 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\n"
+                    + "Content-Length: " + bytes.length + "\r\nCache-Control: no-store\r\n\r\n";
+            out.write(head.getBytes("US-ASCII"));
+            out.write(bytes);
+            out.flush();
+        } catch (IOException ignored) {
+        } finally {
+            try { client.close(); } catch (IOException ignored) { }
+        }
+    }
+
+    private String localIps() {
+        List<String> ips = new ArrayList<String>();
+        try {
+            for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                for (InetAddress addr : Collections.list(ni.getInetAddresses())) {
+                    if (addr instanceof Inet4Address) ips.add(addr.getHostAddress());
+                }
+            }
+        } catch (Exception ignored) { }
+        return ips.isEmpty() ? "(IP 없음)" : ips.toString();
+    }
+
     // ------------------------------------------------------------------ UI helpers
 
     private void setStatus(final String s) {
@@ -778,7 +895,8 @@ public class MainActivity extends Activity {
     }
 
     private void updateUi() {
-        statusView.setText("상태: " + status);
+        statusView.setText("상태: " + status
+                + (bridgeInfo.isEmpty() ? "" : " · " + bridgeInfo));
         startButton.setText(running.get() ? "중지" : "시작");
     }
 }
