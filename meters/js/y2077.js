@@ -58,7 +58,7 @@
             drawStatic: function (c) {
                 var i, k, r;
                 FX.backdrop(c, K, GRID);
-                header(c, 'MIATOFF', '// MX-5 ND · 74.00.324 · v1.0.5-rc.1-ko.2', 'SYS ONLINE');
+                header(c, 'MIATOFF', '// MX-5 ND · 74.00.324', 'SYS ONLINE');
                 c.lineWidth = 1;
                 for (i = 0; i < N; i++) {
                     r = (i + 1) * A.RPM.max / N;
