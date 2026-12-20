@@ -478,3 +478,12 @@ pages and the Home menu. A contributor ran the check, the install and the wirele
 ## v1.0.5-rc.1-ko.15
 
 Korean fork build. New meters-android CarPlay AI box app: CAN DBC based collection (G value, yaw rate, steering angle, brake, actual gear), in-app trip and fuel economy calculation, TPMS diagnostic query, and a 2077 home menu (long-press a tile to match an app; can be set as the default launcher). DBC source: berumiya 6th-gen Mazda CAN DBC, CC-BY 4.0. Not tested on a real car or AI box yet.
+
+
+## v1.0.5-rc.1-ko.16
+
+Korean fork build. The meters-android box app is now v1.6 and includes a
+built-in TPMS bridge: an HTTP server on port 8765 that serves TireP values
+in bar, which fixes the 493 psi display bug. The separate TPMS bridge app is
+no longer needed when using the box app (it is still included for CMU-only
+users). Not yet tested in the car.
