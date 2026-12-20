@@ -8,6 +8,8 @@ tested on the MX-5; it never looks at the model, only at the firmware and the fi
 
 ## Unreleased
 
+
+
 ## v1.0.5-rc.1-ko.14
 
 Korean fork build. Fix the Meters designer breaking on tire pages: tire signals now
@@ -473,3 +475,6 @@ pages and the Home menu. A contributor ran the check, the install and the wirele
 - Installed a Home menu with an early build (before the *Custom menu* choice)? Updating Meters with Custom menu on
   *Leave as-is* may put Mazda's Home back. Set Custom menu to *Install* once with that Meters update to keep your menu.
 - Open items are in the [TODO](https://github.com/CeyssensHelder/MiatOff/blob/master/TODO.md).
+## v1.0.5-rc.1-ko.15
+
+Korean fork build. New meters-android CarPlay AI box app: CAN DBC based collection (G value, yaw rate, steering angle, brake, actual gear), in-app trip and fuel economy calculation, TPMS diagnostic query, and a 2077 home menu (long-press a tile to match an app; can be set as the default launcher). DBC source: berumiya 6th-gen Mazda CAN DBC, CC-BY 4.0. Not tested on a real car or AI box yet.
