@@ -97,3 +97,35 @@ Not tested in a car or on an AI box yet: whether the MX+ firmware accepts
 STFPA/STM as documented, actual frame rates and BUFFER FULL behaviour over
 Bluetooth, DBC sign conventions (gLat/yaw/steer), gear value 7, fuel-litre
 accuracy, TPMS alongside monitor bursts, and WebView scaling on the box.
+
+## HOME menu (v1.3)
+
+The app now starts on a 2077-style HOME screen (`HomeActivity`, also
+registered for the HOME category so it can be chosen as the box's default
+launcher): six angular tiles — NAVIGATION, METERS, ANDROID AUTO,
+ENTERTAINMENT, COMMUNICATION, SETTINGS. Tap launches the assigned app;
+long-press opens a picker of installed launchable apps (plus the internal
+Meters gauges, Android Settings, or clear). Assignments persist in
+SharedPreferences (`tile_pkg_<n>`); the assigned app's name shows under
+each tile. Defaults: NAVIGATION -> TMap (`com.skt.tmap.ku`) if installed,
+METERS -> internal gauges, ENTERTAINMENT -> YouTube if installed,
+SETTINGS -> Android Settings, ANDROID AUTO / COMMUNICATION unassigned
+(tap opens the picker; the box is CarPlay-fixed so an AA app may not
+exist). Tapping a tile whose app is missing also opens the picker. Back
+from Meters returns to HOME; the collector stops when the Meters activity
+is destroyed and auto-starts again on re-entry.
+
+## TPMS bridge (v1.6)
+
+While the collector runs (Meters screen), the app serves
+`http://<box IP>:8765/live.txt` for the CMU collector — the same endpoint
+the separate `../bridge/` app provided, so that app is no longer needed.
+The status bar shows the bridge address; if port 8765 is already in use
+(e.g. the old bridge app is still running) the gauges keep working and
+only the bridge feed is unavailable.
+
+Format: `TireP1-4` / `TireT1-4` lines with `LiveSeq` last, updated after
+each TPMS diagnostic poll. **TireP is in bar** (`raw * 0.01373`), matching
+the Meters channel's canonical unit; the CMU built-in TIRES page converts
+bar × 14.5038 to psi. The old bridge v1.3 served psi instead, which made
+the CMU page show ~493 psi — do not reintroduce that.
