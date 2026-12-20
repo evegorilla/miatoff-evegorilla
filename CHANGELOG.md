@@ -495,3 +495,10 @@ users). Not yet tested in the car.
 ## v1.0.5-rc.1-ko.18
 
 - The custom 2077 DRIVE starter has been rebuilt to match the built-in 2077 DRIVE screen: new ramp2077 and blocks2077 bar variants, chamfer, tab and hazard shapes, and an inline number variant, with matching rendering in the designer and in the car.
+
+## v1.0.5-rc.1-ko.19
+
+- Meters box v1.7: CAN polling is much faster. Bursts that took about 4.5 s now take about 500 ms with adaptive polling: the fast IDs (0x202 and 0x0FD) are read every cycle, slower IDs rotate in groups, and diagnostics run round-robin.
+
+- Wi-Fi AP stick: `dump.sh` has been fixed to always write its log and to use `start`/`stop` arguments.
+- The 2077 header no longer shows a hardcoded ko.2 version.
