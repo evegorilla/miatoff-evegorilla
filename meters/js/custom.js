@@ -189,7 +189,7 @@
         c.lineTo(x, y + r); c.arc(x + r, y + r, r, Math.PI, Math.PI * 1.5, false);
         c.closePath();
     }
-    function shapePath(c, r, kind, radius) {
+    function shapePath(c, r, kind, radius, cut) {
         var i, a, x, y;
         if (kind === 'circle') {
             c.beginPath();
@@ -202,6 +202,17 @@
                 y = Math.round(r.y + r.h / 2 + Math.sin(a) * r.h / 2);
                 if (i) c.lineTo(x, y); else c.moveTo(x, y);
             }
+            c.closePath();
+        } else if (kind === 'chamfer' || kind === 'tab') {
+            // Angular 2077 panels, as in renderer.mjs: chamfer cuts top-left and bottom-right, tab only bottom-right.
+            var k = Math.max(0, Math.min(cut || 0, r.w, r.h));
+            c.beginPath();
+            if (kind === 'chamfer') c.moveTo(r.x + k, r.y); else c.moveTo(r.x, r.y);
+            c.lineTo(r.x + r.w, r.y);
+            c.lineTo(r.x + r.w, r.y + r.h - k);
+            c.lineTo(r.x + r.w - k, r.y + r.h);
+            c.lineTo(r.x, r.y + r.h);
+            if (kind === 'chamfer') c.lineTo(r.x, r.y + k);
             c.closePath();
         } else if (kind === 'rounded' || kind === undefined) {
             roundedPath(c, r.x, r.y, r.w, r.h, radius === undefined ? 14 : radius);
@@ -382,12 +393,17 @@
         effect = w.variant === 'inset' ? 'inset' : (s.effect === 'flat' && w.variant === 'framed' ? 'framed' : s.effect);
         extent = effect === 'neon' ? s.glow * s.intensity
             : (effect === 'raised' ? s.shadowBlur * s.intensity + Math.max(Math.abs(s.shadowX), Math.abs(s.shadowY)) : 2);
-        margin = Math.round(Math.min(Math.max(2, extent), w.w / 6, w.h / 6));
+        // Angular 2077 instruments draw to the very edge of their box, like the built-in pages.
+        margin = (w.variant === 'ramp2077' || w.variant === 'blocks2077' || w.variant === 'chamfer' ||
+            w.variant === 'tab' || w.variant === 'hazard') ? 0 :
+            Math.round(Math.min(Math.max(2, extent), w.w / 6, w.h / 6));
         panel = snap(rect(w.x + margin, w.y + margin, w.w - 2 * margin, w.h - 2 * margin));
         radius = Math.min(s.radius, panel.w / 3, panel.h / 3);
-        padding = Math.round(Math.min(panel.w / 2, panel.h / 2, Math.max(10, s.borderWidth + s.bevel + (1 - Math.SQRT1_2) * radius + 6)));
+        padding = margin === 0 && (w.variant === 'ramp2077' || w.variant === 'blocks2077' || w.variant === 'chamfer' ||
+            w.variant === 'tab' || w.variant === 'hazard') ? 0 :
+            Math.round(Math.min(panel.w / 2, panel.h / 2, Math.max(10, s.borderWidth + s.bevel + (1 - Math.SQRT1_2) * radius + 6)));
         content = rect(panel.x + padding, panel.y + padding, panel.w - 2 * padding, panel.h - 2 * padding);
-        capH = w.labelPosition === 'hidden' || w.type === 'shape' ? 0 : Math.round(Math.min(s.captionSize + 8, content.h * 0.3));
+        capH = w.labelPosition === 'hidden' || w.type === 'shape' || w.variant === 'inline' ? 0 : Math.round(Math.min(s.captionSize + 8, content.h * 0.3));
         footH = ((w.type === 'lap' && w.variant === 'full') || (w.type === 'gmeter' && w.peaks) || w.type === 'power') &&
             content.h > 110 ? 26 : (w.type === 'clock' && w.variant !== 'minimal' && (w.clockMode === 'stopwatch' || w.clockDate !== 'off') &&
             content.h > 70 ? 26 : 0);
@@ -711,8 +727,50 @@
             c.fill();
         } else c.fillRect(item.x, item.y, item.w, item.h);
     }
+    // The built-in 2077 bars (renderer.mjs): slanted blocks filling the whole box; ramp2077 blocks grow
+    // taller towards the redline, with tick numbers and a rule under an RPM ramp.
+    function angularBar(c, o, litCount) {
+        var w = o.w, s = o.s, box = o.outer, n = Math.max(1, w.segments),
+            tickArea = w.variant === 'ramp2077' && w.signal === 'rpm' && box.h > 120 ? 38 : 0,
+            rampW = box.w - (tickArea ? 32 : 0), rampH = box.h - tickArea, base = box.y + rampH,
+            step = rampW / n, skew = w.variant === 'ramp2077' ? Math.min(12, step * 0.8) : Math.min(3, w.gap),
+            i, h, x, red, k;
+        c.lineWidth = 1;
+        for (i = 0; i < n; i++) {
+            if (litCount !== null && i >= litCount) continue;
+            h = w.variant === 'ramp2077' ? rampH * (0.2 + 0.8 * Math.pow(n > 1 ? i / (n - 1) : 1, 1.25)) : rampH;
+            x = box.x + i * step;
+            red = w.signal === 'rpm' && o.range.min + (o.range.max - o.range.min) * (i + 1) / n > o.vehicle.rpm.red;
+            c.beginPath();
+            c.moveTo(x + skew, base - h);
+            c.lineTo(x + skew + step - w.gap, base - h);
+            c.lineTo(x + step - w.gap, base);
+            c.lineTo(x, base);
+            c.closePath();
+            if (litCount === null) {
+                c.fillStyle = red ? '#2a0a10' : '#1c1c1a';
+                c.strokeStyle = red ? '#5a1020' : '#3a3a32';
+                c.fill(); c.stroke();
+            } else {
+                c.fillStyle = red ? s.warningColor : s.color;
+                c.fill();
+            }
+        }
+        if (litCount === null && tickArea) {
+            c.strokeStyle = s.color;
+            c.globalAlpha = 0.35;
+            c.beginPath(); c.moveTo(box.x, base + 34.5); c.lineTo(box.x + rampW, base + 34.5); c.stroke();
+            c.globalAlpha = 1;
+            for (k = 0; k * 1000 <= o.range.max; k++) {
+                c.fillStyle = k >= Math.floor(o.vehicle.rpm.red / 1000) ? s.warningColor : s.color;
+                drawText(c, String(k), rect(box.x + k * 1000 * rampW / (o.range.max - o.range.min), base + 8, 34, 26),
+                    22, s.font, s.weight, 'left');
+            }
+        }
+    }
     function barStatic(c, o) {
         var w = o.w, count = segmentCount(w), i;
+        if (w.variant === 'ramp2077' || w.variant === 'blocks2077') { angularBar(c, o, null); return; }
         if (count < 2) return;
         c.globalAlpha = 0.12;
         for (i = 0; i < count; i++) {
@@ -723,6 +781,10 @@
     }
     function barDynamic(c, o, state, res) {
         var w = o.w, count = segmentCount(w), vertical = w.orientation === 'vertical', fraction = barFraction(o, state, res.ratio), i, item, size;
+        if (w.variant === 'ramp2077' || w.variant === 'blocks2077') {
+            angularBar(c, o, w.variant === 'ramp2077' ? Math.floor(res.ratio * count + 1e-9) : Math.round(res.ratio * count));
+            return;
+        }
         if (w.type === 'shift' && res.warn === 'flash' && Math.floor(state.time * 10) % 2) return;
         for (i = 0; i < count && i / count < fraction; i++) {
             item = segmentBox(o.plot, i, count, w.gap, vertical);
@@ -1114,12 +1176,22 @@
         if (doDyn) widgetDynamic(c, o, state, res);
         if (guarded) { c.restore(); curFont = null; }
     }
+    // Width of an inline number's caption plus its gap, measured as in renderer.mjs.
+    function inlineCaptionWidth(c, o) {
+        setFont(c, fontString(o.s.captionWeight, o.s.captionSize, o.s.font));
+        return Math.min(o.plot.w * 0.6, Math.ceil(c.measureText(o.captionText).width) + 8);
+    }
     function widgetStatic(c, o) {
         var w = o.w, s = o.s, t = w.type, v = o.vehicle, powerUnit, torqueUnit;
         drawPanel(c, o, !o.split);
-        if (w.labelPosition !== 'hidden' && t !== 'shape' && t !== 'label') {
+        if (w.labelPosition !== 'hidden' && t !== 'shape' && t !== 'label' && w.variant !== 'inline') {
             c.fillStyle = s.captionColor;
             drawText(c, o.captionText, o.caption, s.captionSize, s.font, s.captionWeight, s.captionAlign);
+        }
+        if (t === 'number' && w.variant === 'inline' && w.labelPosition !== 'hidden' && o.captionText) {
+            c.fillStyle = s.captionColor;
+            drawText(c, o.captionText, rect(o.plot.x, o.plot.y, inlineCaptionWidth(c, o), o.plot.h),
+                s.captionSize, s.font, s.captionWeight, 'left');
         }
         if (w.unitPosition === 'separate') {
             c.fillStyle = s.unitColor;
@@ -1153,7 +1225,12 @@
             c.fillStyle = res.warn === 'normal' ? s.borderColor : s.warningColor;
             drawText(c, (w.variant === 'icon' ? '⚠ ' : '') + (res.warn === 'normal' ? 'OK' : w.label), o.plot, w.size, s.font, s.weight, s.align);
         } else if (t === 'number') {
-            drawText(c, res.value, o.sparkBox ? o.valueBox : o.plot, w.size, s.font, s.weight, s.align);
+            if (w.variant === 'inline' && w.labelPosition !== 'hidden' && o.captionText) {
+                var capW = inlineCaptionWidth(c, o);
+                // Inline rows write the unit tight against the value, like the built-in pages ("90°C", "70%").
+                drawText(c, res.value.replace(' %', '%').replace(' °', '°'),
+                    rect(o.plot.x + capW, o.plot.y, o.plot.w - capW, o.plot.h), w.size, s.font, s.weight, s.align);
+            } else drawText(c, res.value, o.sparkBox ? o.valueBox : o.plot, w.size, s.font, s.weight, s.align);
             if (o.sparkBox) chartLine(c, o, state, o.sparkBox, w.signal, o.range, false);
         } else if (t === 'radial') radialDynamic(c, o, res);
         else if (t === 'bar' || t === 'shift') barDynamic(c, o, state, res);
@@ -1209,6 +1286,22 @@
                     c.fill();
                 }
             }
+        } else if (w.variant === 'hazard') {
+            // Diagonal hazard stripes across the whole box, in the accent colour (FX.hazard).
+            c.save();
+            c.beginPath(); c.rect(o.outer.x, o.outer.y, o.outer.w, o.outer.h); c.clip();
+            for (i = -o.outer.h; i < o.outer.w + o.outer.h; i += 14) {
+                c.beginPath();
+                c.moveTo(o.outer.x + i, o.outer.y + o.outer.h);
+                c.lineTo(o.outer.x + i + 7, o.outer.y + o.outer.h);
+                c.lineTo(o.outer.x + i + 7 + o.outer.h, o.outer.y);
+                c.lineTo(o.outer.x + i + o.outer.h, o.outer.y);
+                c.closePath(); c.fill();
+            }
+            c.restore(); curFont = null;
+        } else if (w.variant === 'chamfer' || w.variant === 'tab') {
+            shapePath(c, o.outer, w.variant, o.radius, w.thickness);
+            c.fill();
         } else {
             shapePath(c, plot, w.variant, o.radius);
             c.fill();
