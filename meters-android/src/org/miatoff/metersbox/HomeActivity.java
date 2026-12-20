@@ -29,7 +29,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * 2077-style HOME menu (v1.3), matching the user's screenshot: black grid
+ * 2077-style HOME menu (v1.4), matching the user's screenshot: black grid
  * background, yellow header bar, six angular tiles.
  *
  * Tap a tile to launch its assigned app; long-press to reassign from the
@@ -322,83 +322,158 @@ public class HomeActivity extends Activity {
                 c.drawLine(x, h * 0.88f, x + w * 0.03f, h * 0.8f, paint);
             }
 
-            float cx = w / 2f, cy = h / 2f, r = Math.min(w, h) * 0.3f;
-            paint.setColor(YELLOW);
-            paint.setStyle(Paint.Style.FILL);
+            float cx = w / 2f, cy = h / 2f, r = Math.min(w, h) * 0.34f;
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
             switch (index) {
-                case 0: { // navigation arrow
-                    Path p = new Path();
-                    p.moveTo(cx, cy - r);
-                    p.lineTo(cx + r * 0.75f, cy + r);
-                    p.lineTo(cx, cy + r * 0.35f);
-                    p.lineTo(cx - r * 0.75f, cy + r);
-                    p.close();
-                    c.drawPath(p, paint);
-                    break;
-                }
-                case 1: { // gauge
-                    paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeWidth(r * 0.16f);
-                    RectF arc = new RectF(cx - r, cy - r, cx + r, cy + r);
-                    c.drawArc(arc, 150, 240, false, paint);
-                    paint.setColor(0xFFFF2A4A);
-                    paint.setStrokeWidth(r * 0.13f);
-                    double a = Math.toRadians(-35);
-                    c.drawLine(cx, cy, cx + (float) Math.cos(a) * r * 0.85f,
-                            cy + (float) Math.sin(a) * r * 0.85f, paint);
-                    paint.setStyle(Paint.Style.FILL);
-                    paint.setColor(YELLOW);
-                    c.drawCircle(cx, cy, r * 0.14f, paint);
-                    break;
-                }
-                case 2: { // steering wheel
-                    paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeWidth(r * 0.15f);
-                    c.drawCircle(cx, cy, r, paint);
-                    c.drawLine(cx - r, cy, cx + r, cy, paint);
-                    c.drawLine(cx, cy, cx, cy + r, paint);
-                    paint.setStyle(Paint.Style.FILL);
-                    c.drawCircle(cx, cy, r * 0.2f, paint);
-                    break;
-                }
-                case 3: { // music note
-                    paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeWidth(r * 0.14f);
-                    c.drawLine(cx + r * 0.1f, cy + r * 0.55f, cx + r * 0.1f, cy - r * 0.9f, paint);
-                    c.drawLine(cx + r * 0.1f, cy - r * 0.9f, cx + r * 0.75f, cy - r * 0.65f, paint);
-                    paint.setStyle(Paint.Style.FILL);
-                    c.save();
-                    c.rotate(-20, cx - r * 0.25f, cy + r * 0.6f);
-                    c.drawOval(new RectF(cx - r * 0.65f, cy + r * 0.35f,
-                            cx + r * 0.15f, cy + r * 0.85f), paint);
-                    c.restore();
-                    break;
-                }
-                case 4: { // phone handset (arc band)
-                    paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeWidth(r * 0.42f);
-                    RectF arc = new RectF(cx - r * 0.85f, cy - r * 0.85f,
-                            cx + r * 0.85f, cy + r * 0.85f);
-                    c.drawArc(arc, 115, 140, false, paint);
-                    break;
-                }
-                default: { // gear
-                    paint.setStyle(Paint.Style.FILL);
-                    for (int i = 0; i < 8; i++) {
-                        double a = i * Math.PI / 4;
-                        float x = cx + (float) Math.cos(a) * r * 0.92f;
-                        float y = cy + (float) Math.sin(a) * r * 0.92f;
-                        c.save();
-                        c.rotate((float) Math.toDegrees(a), x, y);
-                        c.drawRect(x - r * 0.13f, y - r * 0.22f, x + r * 0.13f, y + r * 0.22f, paint);
-                        c.restore();
-                    }
-                    c.drawCircle(cx, cy, r * 0.78f, paint);
-                    paint.setColor(Color.BLACK);
-                    c.drawCircle(cx, cy, r * 0.34f, paint);
-                    break;
+                case 0: drawNav(c, cx, cy, r); break;
+                case 1: drawGauge(c, cx, cy, r); break;
+                case 2: drawSteering(c, cx, cy, r); break;
+                case 3: drawMusic(c, cx, cy, r); break;
+                case 4: drawPhone(c, cx, cy, r); break;
+                default: drawGear(c, cx, cy, r); break;
+            }
+        }
+
+        private void fill(int color) {
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(color);
+        }
+
+        private void stroke(int color, float width) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setColor(color);
+            paint.setStrokeWidth(width);
+        }
+
+        private float px(float cx, float r, double deg) {
+            return cx + (float) Math.cos(Math.toRadians(deg)) * r;
+        }
+
+        private float py(float cy, float r, double deg) {
+            return cy + (float) Math.sin(Math.toRadians(deg)) * r;
+        }
+
+        /** Bold filled navigation arrow with a centre notch, as in the original. */
+        private void drawNav(Canvas c, float cx, float cy, float r) {
+            fill(YELLOW);
+            Path p = new Path();
+            p.moveTo(cx, cy - r * 1.05f);
+            p.lineTo(cx + r * 0.72f, cy + r * 0.92f);
+            p.lineTo(cx, cy + r * 0.38f);
+            p.lineTo(cx - r * 0.72f, cy + r * 0.92f);
+            p.close();
+            c.drawPath(p, paint);
+        }
+
+        /** Speedometer: open arc, tick marks, red needle pointing upper-right. */
+        private void drawGauge(Canvas c, float cx, float cy, float r) {
+            stroke(YELLOW, r * 0.13f);
+            c.drawArc(new RectF(cx - r, cy - r, cx + r, cy + r), 150, 240, false, paint);
+            paint.setStrokeWidth(r * 0.09f);
+            for (int i = 0; i <= 8; i++) {
+                double a = 150 + i * 30;
+                c.drawLine(px(cx, r * 0.70f, a), py(cy, r * 0.70f, a),
+                        px(cx, r * 0.88f, a), py(cy, r * 0.88f, a), paint);
+            }
+            stroke(0xFFFF2A4D, r * 0.11f);
+            c.drawLine(cx, cy, px(cx, r * 0.80f, -38), py(cy, r * 0.80f, -38), paint);
+            fill(YELLOW);
+            c.drawCircle(cx, cy, r * 0.16f, paint);
+            fill(Color.BLACK);
+            c.drawCircle(cx, cy, r * 0.07f, paint);
+        }
+
+        /** Steering wheel: outer ring, left/right/down spokes, centre hub. */
+        private void drawSteering(Canvas c, float cx, float cy, float r) {
+            stroke(YELLOW, r * 0.14f);
+            c.drawCircle(cx, cy, r * 0.93f, paint);
+            paint.setStrokeWidth(r * 0.13f);
+            c.drawLine(cx - r * 0.20f, cy, cx - r * 0.88f, cy - r * 0.06f, paint);
+            c.drawLine(cx + r * 0.20f, cy, cx + r * 0.88f, cy - r * 0.06f, paint);
+            c.drawLine(cx, cy + r * 0.20f, cx, cy + r * 0.88f, paint);
+            fill(YELLOW);
+            c.drawCircle(cx, cy, r * 0.28f, paint);
+            fill(Color.BLACK);
+            c.drawCircle(cx, cy, r * 0.10f, paint);
+        }
+
+        /** Eighth note: oval head, tall stem, curved flag. */
+        private void drawMusic(Canvas c, float cx, float cy, float r) {
+            float stemX = cx + r * 0.30f;
+            stroke(YELLOW, r * 0.15f);
+            c.drawLine(stemX, cy + r * 0.52f, stemX, cy - r * 0.98f, paint);
+            fill(YELLOW);
+            Path flag = new Path();
+            flag.moveTo(stemX, cy - r * 1.02f);
+            flag.cubicTo(cx + r * 0.78f, cy - r * 0.92f,
+                    cx + r * 0.88f, cy - r * 0.55f,
+                    cx + r * 0.72f, cy - r * 0.18f);
+            flag.cubicTo(cx + r * 0.62f, cy - r * 0.48f,
+                    cx + r * 0.48f, cy - r * 0.62f,
+                    stemX, cy - r * 0.66f);
+            flag.close();
+            c.drawPath(flag, paint);
+            c.save();
+            c.rotate(-22, cx - r * 0.08f, cy + r * 0.62f);
+            c.drawOval(new RectF(cx - r * 0.52f, cy + r * 0.38f,
+                    cx + r * 0.36f, cy + r * 0.88f), paint);
+            c.restore();
+        }
+
+        /**
+         * Classic telephone handset as one filled crescent: earpiece top-left,
+         * mouthpiece bottom-right, thick curved grip through the lower-left.
+         * Path in a 24x24 box (standard handset silhouette), scaled to 2r.
+         */
+        private void drawPhone(Canvas c, float cx, float cy, float r) {
+            fill(YELLOW);
+            Path p = new Path();
+            p.moveTo(6.62f, 10.79f);
+            p.cubicTo(8.06f, 13.62f, 10.38f, 15.93f, 13.21f, 17.38f);
+            p.lineTo(15.41f, 15.18f);
+            p.cubicTo(15.68f, 14.91f, 16.08f, 14.82f, 16.43f, 14.94f);
+            p.cubicTo(17.55f, 15.31f, 18.76f, 15.51f, 20.0f, 15.51f);
+            p.cubicTo(20.55f, 15.51f, 21.0f, 15.96f, 21.0f, 16.51f);
+            p.lineTo(21.0f, 20.0f);
+            p.cubicTo(21.0f, 20.55f, 20.55f, 21.0f, 20.0f, 21.0f);
+            p.cubicTo(10.61f, 21.0f, 3.0f, 13.39f, 3.0f, 4.0f);
+            p.cubicTo(3.0f, 3.45f, 3.45f, 3.0f, 4.0f, 3.0f);
+            p.lineTo(7.5f, 3.0f);
+            p.cubicTo(8.05f, 3.0f, 8.5f, 3.45f, 8.5f, 4.0f);
+            p.cubicTo(8.5f, 5.25f, 8.7f, 6.45f, 9.07f, 7.57f);
+            p.cubicTo(9.18f, 7.92f, 9.1f, 8.31f, 8.82f, 8.59f);
+            p.lineTo(6.62f, 10.79f);
+            p.close();
+            float s = (r * 2.1f) / 24f;
+            c.save();
+            c.translate(cx - 12f * s, cy - 12f * s);
+            c.scale(s, s);
+            c.drawPath(p, paint);
+            c.restore();
+        }
+
+        /** Eight-tooth gear as one filled path with a centre hole. */
+        private void drawGear(Canvas c, float cx, float cy, float r) {
+            fill(YELLOW);
+            Path p = new Path();
+            int teeth = 8;
+            for (int i = 0; i < teeth; i++) {
+                double a = i * 360.0 / teeth - 90;
+                // root -> tooth flank -> tooth tip -> flank -> root
+                double[] angs = {a - 15, a - 9, a + 9, a + 15};
+                float[] rads = {r * 0.72f, r * 1.0f, r * 1.0f, r * 0.72f};
+                for (int k = 0; k < 4; k++) {
+                    float x = px(cx, rads[k], angs[k]);
+                    float y = py(cy, rads[k], angs[k]);
+                    if (i == 0 && k == 0) p.moveTo(x, y); else p.lineTo(x, y);
                 }
             }
+            p.close();
+            c.drawPath(p, paint);
+            c.drawCircle(cx, cy, r * 0.72f, paint);
+            fill(Color.BLACK);
+            c.drawCircle(cx, cy, r * 0.34f, paint);
         }
     }
 }
