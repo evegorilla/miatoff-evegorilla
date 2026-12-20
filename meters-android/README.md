@@ -8,28 +8,28 @@ this app listens to the HS-CAN broadcast frames via a paired OBDLink MX+
 by berumiya 990S labo, licensed CC-BY 4.0. Signal definitions used here are
 derived from that DBC; see `CanDecoder.java` for the table in code.
 
-## Collector design (v1.2)
+## Collector design (v1.7)
 
-- Monitor bursts (~4.5 s): `ATH1` + `ATCAF0` (raw frames — with auto
-  formatting on, the adapter would eat the first data byte as a PCI byte),
-  pass filters `STFPA <id>,7FF` for the IDs below after `STFAC`, `STCMM0`
-  (silent, no ACKs), then `STM` (filtered monitor; `ATMA`/`STMA` would pass
-  everything). Stopped with a single character, waiting for `STOPPED` + `>`,
-  per the OBDLink FRPM. `BUFFER FULL` ends the burst early and the next cycle
-  restarts monitoring. If adding filters returns `OUT OF MEMORY`, retries
-  with four grouped pattern/mask filters (`000,700` / `160,7F8` / `200,700` /
-  `400,700`); unknown IDs are ignored by the decoder.
-- Between bursts: `ATCAF1` + `ATH0` + `STFA` (automatic filtering), then
-  diagnostics for what CAN does not broadcast: engine load (0104), module
-  voltage (0142, status line only — the Meters `battery` channel is
-  state-of-charge %, not volts), TPMS from the instrument cluster (720/728,
-  service 22, 2A05–2A08 pressure, 2A0A–2A0D temperature, every other burst),
-  and mode-01 fallbacks for coolant/intake/fuel/ambient if their CAN frames
-  have been missing for 10 s.
-- If three monitor bursts in a row see no frames (filters/monitor
-  unsupported, or the bus is asleep), falls back to the v1.0 mode-01 polling
-  loop until reconnect. Gauges therefore freeze briefly (~0.5–1 s) every
-  ~5 s during the diagnostic phase; that is the price of TPMS/load.
+Real-car v1.6 froze badly: all 10 DBC IDs at once overflowed the adapter
+buffer over Bluetooth (`BUFFER FULL`), and the diagnostic phase after every
+4.5 s burst froze the gauges for seconds. v1.7:
+
+- Short monitor bursts (~500 ms, halved adaptively on `BUFFER FULL`, min
+  200 ms): `ATH1` + `ATCAF0` + `STCMM0` set once, then per burst `STFAC` +
+  `STFPA <id>,7FF` for only the fast IDs (`202` rpm/speed/throttle, `0FD`
+  gear — every burst) plus one rotating slow group (`078`/`079` g/brake/yaw,
+  `082`/`215` steer/wheels, `09E`/`420`/`4FA` fuel/temps; `167` dropped as
+  redundant with `202` throttle), then `STM`. Stopped with a single
+  character, waiting for `>`, per the OBDLink FRPM. `OUT OF MEMORY` still
+  retries with four grouped pattern/mask filters.
+- Chunked 8 KB Bluetooth reads (byte-at-a-time could not drain the
+  adapter), per-ID decode decimation (fast 30 ms, slow 80 ms), gauge flush
+  every 50 ms.
+- Diagnostics one task at a time every ~10 bursts (~5 s), round-robin:
+  load (0104) + fuel rate, voltage (0142, status only) + stale-CAN mode-01
+  fallbacks, TPMS (720/728 service 22, so ~every 15 s).
+- If ~30 bursts in a row see no frames, falls back to the v1.0 mode-01
+  polling loop until reconnect.
 - Tire pressure channel is bar (`raw * 0.01373`); the built-in TIRES page
   shows bar × 14.5038 psi. `build.sh` patches the bundled copy of
   `meters/js/custom.js` (repo file untouched) to convert bar → psi for the
