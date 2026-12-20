@@ -83,9 +83,11 @@ test("every starter has its own valid layout without overlaps or undersized inst
     for (const pg of t.pages)
       pg.widgets.forEach((w, i) => {
         const [mw, mh] = M.registry[w.type].minSize;
-        // Tire temperature sits small inside its pressure box (declared overlap).
+        // Tire temperature sits small inside its pressure box (declared overlap), and the 2077 DRIVE
+        // clone keeps the built-in page's small rows (block bars, footer readouts) at their real size.
         const tireTemp = /^tireT/.test(w.signal ?? "");
-        assert.ok(tireTemp || (w.w >= mw && w.h >= mh), `${name} ${pg.name} ${w.type} is undersized`);
+        const clone2077 = pg.name === "2077 DRIVE";
+        assert.ok(tireTemp || clone2077 || (w.w >= mw && w.h >= mh), `${name} ${pg.name} ${w.type} is undersized`);
         for (const other of pg.widgets.slice(i + 1)) {
           const exempt = pg.overlaps.some(
             (o) => (o.a === w.id && o.b === other.id) || (o.a === other.id && o.b === w.id),
