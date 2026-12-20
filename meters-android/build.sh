@@ -10,7 +10,7 @@ JAVA_HOME="${JAVA_HOME:-$HOME/workspace/build-leankey/toolchain}"
 ANDROID_SDK="${ANDROID_SDK:-$HOME/workspace/build-leankey/sdk}"
 BT="$ANDROID_SDK/build-tools/29.0.3"
 ANDROID_JAR="$ANDROID_SDK/platforms/android-29/android.jar"
-OUT="${1:-$HOME/workspace/your_files/miatoff-meters-box-v1.2.apk}"
+OUT="${1:-$HOME/workspace/your_files/miatoff-meters-box-v1.3.apk}"
 WORK=build
 KEYSTORE=debug.keystore
 
@@ -51,10 +51,11 @@ if [ ! -f "$KEYSTORE" ]; then
         -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
 fi
 
-# Manifest + assets + generated R.java
+# Resources (launcher icon) + manifest + assets + generated R.java
+"$BT/aapt2" compile --dir res -o "$WORK/res.zip"
 "$BT/aapt2" link -o "$WORK/unsigned.apk" -I "$ANDROID_JAR" \
     --manifest AndroidManifest.xml --java "$WORK/gen" \
-    -A "$WORK/assets" \
+    -A "$WORK/assets" "$WORK/res.zip" \
     --min-sdk-version 26 --target-sdk-version 31
 
 javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$ANDROID_JAR" \
