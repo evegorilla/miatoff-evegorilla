@@ -28,11 +28,11 @@ MAX_DOCUMENT = 8 * 1024 * 1024
 # Keep in step with `fonts` in meters/designer/v3/model.mjs.
 FONTS = ["Arial", "MO Chakra", "MO Mono", "MO Condensed", "MO Sport"]
 VARIANTS = {
-    "number": ["plain", "framed", "inset"], "radial": ["arc", "needle", "segmented"],
-    "bar": ["continuous", "segmented", "dotted"], "gmeter": ["circle", "octagon", "rounded"],
+    "number": ["plain", "framed", "inset", "inline"], "radial": ["arc", "needle", "segmented"],
+    "bar": ["continuous", "segmented", "dotted", "ramp2077", "blocks2077"], "gmeter": ["circle", "octagon", "rounded"],
     "shift": ["led", "rectangles"], "warning": ["icon", "text"], "history": ["line", "area"],
     "power": ["curves"], "lap": ["full", "compact"], "session": ["cards"], "clock": ["modern", "classic", "sporty", "minimal", "cyberpunk"], "label": ["text"],
-    "shape": ["rectangle", "rounded", "octagon", "line"],
+    "shape": ["rectangle", "rounded", "octagon", "line", "chamfer", "tab", "hazard"],
 }
 UNITS = {
     "speed": ["km/h", "mph"], "rpm": ["rpm"], "gear": [""],
