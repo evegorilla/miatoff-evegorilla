@@ -40,6 +40,8 @@ UNITS = {
     "fuel": ["%"], "trip": ["km", "mi"], "consumption": ["L/100km", "km/L", "mpg UK", "mpg US"],
     "gLat": ["g"], "gLong": ["g"], "throttle": ["%"], "power": ["PS", "hp", "kW"],
     "torque": ["Nm", "lb-ft"],
+    "tireP1": ["psi"], "tireP2": ["psi"], "tireP3": ["psi"], "tireP4": ["psi"],
+    "tireT1": ["°C", "°F"], "tireT2": ["°C", "°F"], "tireT3": ["°C", "°F"], "tireT4": ["°C", "°F"],
 }
 
 
