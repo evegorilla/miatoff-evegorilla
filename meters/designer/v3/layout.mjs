@@ -100,12 +100,14 @@ export function measurement(ctx, w, theme, state, mode = "night") {
           ? s.shadowBlur * s.intensity +
             Math.max(Math.abs(s.shadowX), Math.abs(s.shadowY))
           : 2;
-  const margin = Math.round(Math.min(Math.max(2, extent), w.w / 6, w.h / 6)),
+  // Angular 2077 instruments draw to the very edge of their box, like the built-in pages.
+  const fullBleed = ["ramp2077", "blocks2077", "chamfer", "tab", "hazard"].includes(w.variant),
+    margin = fullBleed ? 0 : Math.round(Math.min(Math.max(2, extent), w.w / 6, w.h / 6)),
     panel = snapRect(
       rect(w.x + margin, w.y + margin, w.w - 2 * margin, w.h - 2 * margin),
     ),
     radius = Math.min(s.radius, panel.w / 3, panel.h / 3),
-    padding = Math.round(
+    padding = fullBleed ? 0 : Math.round(
       Math.min(
         panel.w / 2,
         panel.h / 2,
@@ -121,7 +123,7 @@ export function measurement(ctx, w, theme, state, mode = "night") {
     diagnostics = [],
     runs = [];
   const capH =
-      w.labelPosition === "hidden" || w.type === "shape"
+      w.labelPosition === "hidden" || w.type === "shape" || w.variant === "inline"
         ? 0
         : Math.round(Math.min(s.captionSize + 8, content.h * 0.3)),
     footH =

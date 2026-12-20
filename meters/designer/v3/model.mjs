@@ -49,7 +49,7 @@ const definition = (group, variants, minSize, properties = []) => ({
 export const registry = {
   number: definition(
     "Gauges",
-    ["plain", "framed", "inset"],
+    ["plain", "framed", "inset", "inline"],
     [112, 96],
     ["decimals", "sparkline", "zones"],
   ),
@@ -73,7 +73,7 @@ export const registry = {
   ),
   bar: definition(
     "Gauges",
-    ["continuous", "segmented", "dotted"],
+    ["continuous", "segmented", "dotted", "ramp2077", "blocks2077"],
     [160, 88],
     ["orientation", "segments", "gap", "zones", "peakHold"],
   ),
@@ -123,7 +123,7 @@ export const registry = {
   label: definition("Decoration", ["text"], [96, 40], []),
   shape: definition(
     "Decoration",
-    ["rectangle", "rounded", "octagon", "line"],
+    ["rectangle", "rounded", "octagon", "line", "chamfer", "tab", "hazard"],
     [24, 24],
     [
       "orientation",
@@ -323,9 +323,10 @@ export function starter(name = "Street") {
   if (name === "Neon") t.background.kind = "grid";
   if (name === "2077") {
     // Clone of the built-in 2077 style: yellow on black, red/cyan accents, angular.
-    t.background = { ...background(), kind: "grid", color: "#0b0b0c", color2: "#121210" };
+    t.background = { ...background(), kind: "grid", color: "#0b0b0c", color2: "#3a3510",
+      spacing: 40, textureOpacity: 0.45 };
     t.style = { ...night, textColor: "#fcee0a", captionColor: "#ff003c", unitColor: "#02d7f2",
-      panelColor: "#121210", borderColor: "#fcee0a", font: "MO Condensed" };
+      panelColor: "#121210", borderColor: "#fcee0a", warningColor: "#ff003c", radius: 0, font: "MO Condensed" };
     t.dayStyle = { ...t.style };
   }
   if (name === "Track") t.background.kind = "carbon";
@@ -357,6 +358,67 @@ export function starter(name = "Street") {
       make("number", 272, 252, 108, 48, "tireT3", 30),
       make("number", 656, 252, 108, 48, "tireT4", 30),
     ]);
+  // The built-in 2077 DRIVE page (meters/js/y2077.js drive()) rebuilt from custom widgets at the same
+  // coordinates: yellow header, 32-block RPM ramp, huge speed, chamfered gear panel, coolant/fuel
+  // block rows and the THR/IAT/OUT footer. Text widgets are offset by the renderer's 12 px content
+  // inset so their baselines land where the built-in page puts them.
+  const drive2077 = () => {
+    const Y = "#fcee0a", K = "#0b0b0c", RD = "#ff003c";
+    const put = (w, props, style) => Object.assign(w, props, style ? { style } : {});
+    const quiet = { labelPosition: "hidden", unitPosition: "hidden",
+      warning: { mode: "off" }, zones: { mode: "off", base: null, steps: [] } };
+    const ink = { textColor: K, font: "MO Chakra" };
+    const mono = { font: "MO Mono" };
+    const widgets = [
+      // Header bar and its text.
+      put(variant(make("shape", 0, 0, 800, 44, null, 32), "tab"), { thickness: 16 }, { color: Y }),
+      put(make("label", 4, 0, 170, 56, null, 34, "MIATOFF"), {}, ink),
+      put(make("label", 158, 2, 300, 44, null, 13, "// MX-5 ND · 74.00.324"), {}, { ...ink, ...mono }),
+      put(variant(make("shape", 600, 8, 70, 26, null, 32), "hazard"), {}, { color: K }),
+      put(make("label", 668, 2, 124, 44, null, 13, "SYS ONLINE"), {}, { ...ink, ...mono, align: "right" }),
+      // RPM ramp (ticks and rule are part of the variant) and the RPM readout under it.
+      put(variant(make("bar", 16, 66, 524, 208, "rpm", 32), "ramp2077"),
+        { segments: 32, gap: 5, ...quiet }, { color: Y, warningColor: RD, font: "MO Chakra" }),
+      put(variant(make("number", 4, 272, 180, 40, "rpm", 15, "RPM"), "inline"),
+        { unitPosition: "hidden", warning: { mode: "off" }, zones: { mode: "off", base: null, steps: [] } },
+        { ...mono, textColor: RD, captionColor: RD, captionSize: 15 }),
+      // Huge speed with its unit beside it.
+      put(make("number", 4, 302, 424, 178, "speed", 168), { ...quiet },
+        { textColor: Y, font: "MO Chakra", align: "left" }),
+      put(make("label", 288, 398, 110, 68, null, 30, "KM/H"), {}, { textColor: Y, font: "MO Chakra" }),
+      // Chamfered gear panel, its caption, red marker and the black gear digit.
+      put(variant(make("shape", 532, 68, 252, 206, null, 32), "chamfer"), { thickness: 26 }, { color: Y }),
+      put(make("label", 538, 68, 120, 48, null, 22, "GEAR"), {}, ink),
+      put(variant(make("shape", 752, 82, 14, 14, null, 32), "chamfer"), { thickness: 1 }, { color: RD }),
+      put(make("number", 520, 57, 276, 254, "gear", 230), { ...quiet },
+        { textColor: K, font: "MO Chakra", align: "center" }),
+      // Coolant and fuel: inline caption + value over a slanted block row.
+      put(variant(make("number", 520, 278, 276, 64, "coolant", 48, "COOLANT"), "inline"),
+        { unitPosition: "value" },
+        { textColor: Y, captionColor: RD, captionSize: 14, font: "MO Chakra", align: "right" }),
+      put(variant(make("bar", 532, 334, 252, 14, "coolant", 32), "blocks2077"),
+        { segments: 21, gap: 3, scale: { mode: "custom", unit: "°C", min: 40, max: 120 }, ...quiet },
+        { color: Y }),
+      put(variant(make("number", 520, 350, 276, 64, "fuel", 48, "FUEL"), "inline"),
+        { unitPosition: "value", warning: { mode: "off" }, zones: { mode: "off", base: null, steps: [] } },
+        { textColor: Y, captionColor: RD, captionSize: 14, font: "MO Chakra", align: "right" }),
+      put(variant(make("bar", 532, 406, 252, 14, "fuel", 32), "blocks2077"),
+        { segments: 21, gap: 3, ...quiet }, { color: Y }),
+      // Footer: hazard stripes and THR / IAT / OUT readouts.
+      put(variant(make("shape", 16, 454, 120, 14, null, 32), "hazard"), {}, { color: Y }),
+      ...[["throttle", "THR", 134], ["iat", "IAT", 244], ["outside", "OUT", 354]].map(([signal, label, x]) =>
+        put(variant(make("number", x, 444, 110, 36, signal, 13, label), "inline"),
+          { unitPosition: "value", decimals: 0, warning: { mode: "off" }, zones: { mode: "off", base: null, steps: [] } },
+          { ...mono, textColor: Y, captionColor: Y, captionSize: 13 })),
+    ];
+    const pg = page("2077 DRIVE", widgets);
+    // The clone layers widgets the way the built-in page paints them; declare every overlap.
+    for (let i = 0; i < widgets.length; i++)
+      for (let j = i + 1; j < widgets.length; j++)
+        if (intersects(widgets[i], widgets[j]))
+          pg.overlaps.push({ a: widgets[i].id, b: widgets[j].id, reason: "2077 DRIVE clone layering" });
+    return pg;
+  };
   // Each starter has its own layout; the first page is for driving, the second for telemetry.
   const layouts = {
     Street: () => [
@@ -428,13 +490,7 @@ export function starter(name = "Street") {
       ]),
     ],
     "2077": () => [
-      page("2077 DRIVE", [
-        variant(make("bar", 24, 24, 752, 104, "rpm", 32), "segmented"),
-        make("number", 24, 152, 368, 304, "speed", 160),
-        make("number", 408, 152, 368, 168, "gear", 110),
-        variant(make("number", 408, 336, 176, 120, "coolant", 44), "framed"),
-        variant(make("number", 600, 336, 176, 120, "fuel", 44), "framed"),
-      ]),
+      drive2077(),
       page("2077 TIRES", [
         variant(make("number", 24, 24, 368, 200, "tireP1", 84), "framed"),
         variant(make("number", 408, 24, 368, 200, "tireP2", 84), "framed"),

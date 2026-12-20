@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { crisp, measurement, pixel, rect, segmentBox, snapRect, styleFor } from "./layout.mjs";
+import { crisp, fontString, measurement, pixel, rect, segmentBox, snapRect, styleFor } from "./layout.mjs";
 import {
   range,
   toUnit,
@@ -76,7 +76,7 @@ export function dashedCircle(c, cx, cy, radius, dash, gap) {
   }
   c.stroke();
 }
-export function shapePath(c, r, kind = "rounded", radius = 14) {
+export function shapePath(c, r, kind = "rounded", radius = 14, cut = 0) {
   if (kind !== "rounded") c.beginPath();
   if (kind === "circle") {
     c.arc(
@@ -93,6 +93,18 @@ export function shapePath(c, r, kind = "rounded", radius = 14) {
         y = Math.round(r.y + r.h / 2 + (Math.sin(a) * r.h) / 2);
       i ? c.lineTo(x, y) : c.moveTo(x, y);
     }
+    c.closePath();
+  } else if (kind === "chamfer" || kind === "tab") {
+    // Angular 2077 panels: chamfer cuts the top-left and bottom-right corners (like FX.chamfer in
+    // meters/js/fx.js), tab only the bottom-right (the built-in header bar). `cut` is the cut size.
+    const k = Math.max(0, Math.min(cut, r.w, r.h));
+    if (kind === "chamfer") c.moveTo(r.x + k, r.y);
+    else c.moveTo(r.x, r.y);
+    c.lineTo(r.x + r.w, r.y);
+    c.lineTo(r.x + r.w, r.y + r.h - k);
+    c.lineTo(r.x + r.w - k, r.y + r.h);
+    c.lineTo(r.x, r.y + r.h);
+    if (kind === "chamfer") c.lineTo(r.x, r.y + k);
     c.closePath();
   } else if (kind === "rounded") roundedPath(c, r.x, r.y, r.w, r.h, radius);
   else c.rect(r.x, r.y, r.w, r.h);
@@ -318,7 +330,8 @@ export function renderWidget(c, w, m, state, { measureOnly = false } = {}) {
   if (
     w.labelPosition !== "hidden" &&
     w.type !== "shape" &&
-    w.type !== "label"
+    w.type !== "label" &&
+    w.variant !== "inline"
   ) {
     c.fillStyle = s.captionColor;
     emit(caption, m.caption, s.captionSize, {
@@ -413,6 +426,25 @@ export function renderWidget(c, w, m, state, { measureOnly = false } = {}) {
             c.fill();
           }
         }
+      } else if (w.variant === "hazard") {
+        // Diagonal hazard stripes across the whole box, in the accent colour (FX.hazard on the car).
+        c.save();
+        c.beginPath();
+        c.rect(m.outer.x, m.outer.y, m.outer.w, m.outer.h);
+        c.clip();
+        for (let i = -m.outer.h; i < m.outer.w + m.outer.h; i += 14) {
+          c.beginPath();
+          c.moveTo(m.outer.x + i, m.outer.y + m.outer.h);
+          c.lineTo(m.outer.x + i + 7, m.outer.y + m.outer.h);
+          c.lineTo(m.outer.x + i + 7 + m.outer.h, m.outer.y);
+          c.lineTo(m.outer.x + i + m.outer.h, m.outer.y);
+          c.closePath();
+          c.fill();
+        }
+        c.restore();
+      } else if (w.variant === "chamfer" || w.variant === "tab") {
+        shapePath(c, m.outer, w.variant, m.radius, w.thickness);
+        c.fill();
       } else {
         shapePath(c, plot, w.variant, m.radius);
         c.fill();
@@ -428,6 +460,25 @@ export function renderWidget(c, w, m, state, { measureOnly = false } = {}) {
         w.size,
         { minimum: 24 },
       );
+    } else if (w.variant === "inline") {
+      // Caption on the same line as the value (the built-in 2077 "RPM 4500" / "COOLANT 90°C" rows):
+      // the caption keeps its own colour and size, the value takes the rest of the row.
+      let box = plot;
+      if (w.labelPosition !== "hidden" && caption) {
+        c.font = fontString(s.captionWeight, s.captionSize, s.font);
+        const capW = Math.min(plot.w * 0.6, Math.ceil(c.measureText(caption).width) + 8);
+        c.fillStyle = s.captionColor;
+        emit(caption, rect(plot.x, plot.y, capW, plot.h), s.captionSize, {
+          role: "caption",
+          minimum: Math.min(18, s.captionSize),
+          align: "left",
+          weight: s.captionWeight,
+        });
+        box = rect(plot.x + capW, plot.y, plot.w - capW, plot.h);
+        c.fillStyle = textColor;
+      }
+      // Inline rows write the unit tight against the value, like the built-in pages ("90°C", "70%").
+      emit(value.replace(" %", "%").replace(" °", "°"), box, w.size, { minimum: Math.min(32, w.size) });
     } else {
       const spark = w.sparkline && plot.h > 70,
         box = spark ? snapRect(rect(plot.x, plot.y, plot.w, plot.h * 0.65)) : plot;
@@ -614,6 +665,73 @@ export function renderWidget(c, w, m, state, { measureOnly = false } = {}) {
     }
     c.fillStyle = textColor;
     emit(value, valueBox, w.size, { minimum: 32, align: "center" });
+  } else if (w.type === "bar" && (w.variant === "ramp2077" || w.variant === "blocks2077")) {
+    // The built-in 2077 bars: slanted blocks filling the whole box. ramp2077 blocks grow taller
+    // towards the redline (with 0..8 tick numbers and a rule under an RPM ramp, as on 2077 DRIVE);
+    // blocks2077 is the short coolant/fuel block row. Unlit blocks keep the built-in dark tones.
+    const box = m.outer,
+      n = Math.max(1, w.segments),
+      tickArea = w.variant === "ramp2077" && w.signal === "rpm" && box.h > 120 ? 38 : 0,
+      rampW = box.w - (tickArea ? 32 : 0),
+      rampH = box.h - tickArea,
+      base = box.y + rampH,
+      step = rampW / n,
+      skew = w.variant === "ramp2077" ? Math.min(12, step * 0.8) : Math.min(3, w.gap),
+      redAt = (i) =>
+        w.signal === "rpm" &&
+        r.min + ((r.max - r.min) * (i + 1)) / n > state.vehicle.rpm.red,
+      lit =
+        w.variant === "ramp2077"
+          ? Math.floor(ratio * n + 1e-9)
+          : Math.round(ratio * n),
+      block = (i) => {
+        const h =
+            w.variant === "ramp2077"
+              ? rampH * (0.2 + 0.8 * Math.pow(n > 1 ? i / (n - 1) : 1, 1.25))
+              : rampH,
+          x = box.x + i * step;
+        c.beginPath();
+        c.moveTo(x + skew, base - h);
+        c.lineTo(x + skew + step - w.gap, base - h);
+        c.lineTo(x + step - w.gap, base);
+        c.lineTo(x, base);
+        c.closePath();
+      };
+    if (!measureOnly) {
+      c.lineWidth = 1;
+      for (let i = 0; i < n; i++) {
+        block(i);
+        if (i < lit) {
+          c.fillStyle = redAt(i) ? s.warningColor : s.color;
+          c.fill();
+        } else {
+          c.fillStyle = redAt(i) ? "#2a0a10" : "#1c1c1a";
+          c.strokeStyle = redAt(i) ? "#5a1020" : "#3a3a32";
+          c.fill();
+          c.stroke();
+        }
+      }
+      if (tickArea) {
+        c.strokeStyle = s.color;
+        c.globalAlpha = 0.35;
+        c.beginPath();
+        c.moveTo(box.x, base + 34.5);
+        c.lineTo(box.x + rampW, base + 34.5);
+        c.stroke();
+        c.globalAlpha = 1;
+      }
+    }
+    if (tickArea)
+      for (let k = 0; k * 1000 <= r.max; k++) {
+        c.fillStyle =
+          k >= Math.floor(state.vehicle.rpm.red / 1000) ? s.warningColor : s.color;
+        emit(
+          String(k),
+          rect(box.x + (k * 1000 * rampW) / (r.max - r.min), base + 8, 34, 26),
+          22,
+          { role: "scale", minimum: 18, align: "left" },
+        );
+      }
   } else if (w.type === "bar" || w.type === "shift") {
     if (!measureOnly) {
       const count =

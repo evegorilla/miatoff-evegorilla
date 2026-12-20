@@ -218,7 +218,7 @@ for (const key of new Set([
             ? (w.labelMode === "custom" && w.labelPosition !== "hidden") ||
               w.type === "label"
             : key === "variant"
-              ? w.type !== "number" && registry[w.type].variants.length > 1
+              ? (w.type !== "number" || w.variant === "inline") && registry[w.type].variants.length > 1
               : key === "role"
                 ? w.type === "shape"
                 : key === "window"
