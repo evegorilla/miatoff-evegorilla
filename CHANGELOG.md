@@ -513,3 +513,10 @@ Korean fork build. Meters box app v1.9: fix the back key on the Meters screen
 jumping straight to the 2077 home. Back now goes one page level up first
 (gauge -> previews -> style picker) and only leaves to the home screen from
 the top level. Not yet verified in the car.
+
+## v1.0.5-rc.1-ko.22
+
+Korean fork build. Meters box app v2.0: CAN collection and the TPMS bridge now
+run in a foreground service (CollectorService), so they keep running in the
+background when another app (e.g. navigation) is in front. Not yet verified
+in the car.
