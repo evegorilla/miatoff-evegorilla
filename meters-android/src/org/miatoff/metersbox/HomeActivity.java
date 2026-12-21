@@ -41,8 +41,8 @@ import java.util.List;
  * SETTINGS -> Android Settings, ANDROID AUTO / COMMUNICATION unassigned
  * (the box is CarPlay-fixed, so an AA app may not exist at all).
  *
- * Back from the Meters screen returns here; the collector stops when the
- * Meters activity is destroyed and auto-starts again on re-entry.
+ * Back from the Meters screen returns here; since v2.0 the collector
+ * keeps running in CollectorService (foreground) until stopped there.
  */
 public class HomeActivity extends Activity {
     static final int YELLOW = 0xFFFCEE0A;
