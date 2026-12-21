@@ -11,6 +11,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.ValueCallback;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.ArrayAdapter;
@@ -213,6 +214,28 @@ public class MainActivity extends Activity {
         updateUi();
         // Auto-start when an OBDLink is already paired: one less tap in the car.
         if (selectedDevice() != null && hasBluetoothPermission()) startCollector();
+    }
+
+    // Back goes one page level up first (gauge -> previews -> styles, the
+    // page's MiatoffMeters.back()); only at the top level does it leave the
+    // activity, back to the 2077 home. Same contract as meters-app's
+    // miatoffBack: a page without the API, or a failing one, never keeps
+    // the back key.
+    @Override
+    public void onBackPressed() {
+        if (webView == null) {
+            super.onBackPressed();
+            return;
+        }
+        webView.evaluateJavascript(
+                "(function(){try{return !!(window.MiatoffMeters"
+                        + "&&typeof MiatoffMeters.back==='function'"
+                        + "&&MiatoffMeters.back()===true);}catch(e){return false;}})()",
+                new ValueCallback<String>() {
+                    @Override public void onReceiveValue(String value) {
+                        if (!"true".equals(value)) finish();
+                    }
+                });
     }
 
     private boolean hasBluetoothPermission() {
