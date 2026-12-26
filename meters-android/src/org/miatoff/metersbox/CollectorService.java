@@ -300,12 +300,16 @@ public class CollectorService extends Service {
     // ------------------------------------------------------------ CAN monitor
 
     // Fast IDs pass every burst; one slow group rotates in per burst.
-    private static final int[] FAST_IDS = {0x202, 0x0FD};
+    // G frames (078/079) are fast since v2.1: in a rotating slow group
+    // they only arrived one burst in three and the G-FORCE page looked
+    // dead in the car (2026-12-26).
+    private static final int[] FAST_IDS = {0x202, 0x0FD, 0x078, 0x079};
     private static final int[][] SLOW_GROUPS = {
-            {0x078, 0x079},          // gLong/brake, gLat/yaw
             {0x082, 0x215},          // steer, wheel speeds
             {0x09E, 0x420, 0x4FA},   // fuel, coolant/ambient, intake air
     };
+    private final FuelLevel fuelLevel = new FuelLevel();
+    private final GForce gForce = new GForce();
 
     /** Raw-frame printing for STM; set once per canLoop entry / after diagnostics. */
     private void setupMonitorBase(InputStream in, OutputStream out) throws IOException {
@@ -392,7 +396,11 @@ public class CollectorService extends Service {
             if (now - lastStatusAt > 2000) {
                 lastStatusAt = now;
                 if (lastVoltage > 0) {
-                    setStatus(String.format(Locale.US, "CAN 수집 중 · %.1fV · 트립 %.1fkm", lastVoltage, tripEcon.tripKm()));
+                    String g = Double.isNaN(gForce.lastLong()) ? ""
+                            : String.format(Locale.US, " · G %.2f/%.2f",
+                                    gForce.lastLat(), gForce.lastLong());
+                    setStatus(String.format(Locale.US, "CAN 수집 중 · %.1fV · 트립 %.1fkm%s",
+                            lastVoltage, tripEcon.tripKm(), g));
                 } else {
                     setStatus("CAN 수집 중");
                 }
@@ -484,7 +492,7 @@ public class CollectorService extends Service {
         // 50-100 Hz frame just starves the Bluetooth drain.
         long nowMs = System.currentTimeMillis();
         Long lastAt = idDecodedAt.get(id);
-        long minGap = (id == 0x202 || id == 0x0FD) ? 30 : 80;
+        long minGap = (id == 0x202 || id == 0x0FD || id == 0x078 || id == 0x079) ? 30 : 80;
         if (lastAt != null && nowMs - lastAt < minGap) return true;
         idDecodedAt.put(id, nowMs);
         byte[] data;
@@ -733,14 +741,37 @@ public class CollectorService extends Service {
     // ------------------------------------------------------------------ WebView feed
 
     private void put(String key, double value) {
+        long now = System.currentTimeMillis();
+        // Fuel level: 5-minute average, not the sloshing raw value (v2.1).
+        if (key.equals("fuel")) {
+            double shown = fuelLevel.sample(value, now);
+            if (!Double.isNaN(shown)) {
+                synchronized (pending) { pending.put(key, shown); }
+            }
+            return;
+        }
+        // G-force: stationary zero-offset learning (v2.1, see GForce).
+        if (key.equals("gLat")) value = gForce.onCanLat(value, lastSpeedKmh, now);
+        else if (key.equals("gLong")) value = gForce.onCanLong(value, lastSpeedKmh, now);
         synchronized (pending) { pending.put(key, value); }
         if (key.equals("speed")) {
             lastSpeedKmh = value;
-            tripEcon.onSpeed(value, System.currentTimeMillis());
+            tripEcon.onSpeed(value, now);
             feedClutch();
+            // Fallback gLong from the speed derivative if CAN G is stale.
+            double fb = gForce.onSpeed(value, now);
+            if (!Double.isNaN(fb)) {
+                synchronized (pending) { pending.put("gLong", fb); }
+            }
         } else if (key.equals("gear")) {
             lastGear = (int) Math.round(value);
             feedClutch();
+        } else if (key.equals("yaw")) {
+            // Fallback gLat from speed x yaw if CAN G is stale.
+            double fb = gForce.onYaw(value, lastSpeedKmh, now);
+            if (!Double.isNaN(fb)) {
+                synchronized (pending) { pending.put("gLat", fb); }
+            }
         }
     }
 

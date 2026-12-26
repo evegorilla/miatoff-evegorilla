@@ -10,7 +10,7 @@ JAVA_HOME="${JAVA_HOME:-$HOME/workspace/build-leankey/toolchain}"
 ANDROID_SDK="${ANDROID_SDK:-$HOME/workspace/build-leankey/sdk}"
 BT="$ANDROID_SDK/build-tools/29.0.3"
 ANDROID_JAR="$ANDROID_SDK/platforms/android-29/android.jar"
-OUT="${1:-$HOME/workspace/your_files/miatoff-meters-box-v1.3.apk}"
+OUT="${1:-$HOME/workspace/your_files/miatoff-meters-box-v2.1.apk}"
 WORK=build
 KEYSTORE=debug.keystore
 
@@ -43,6 +43,26 @@ if total != 12:
     sys.exit("custom.js tireP patch: expected 12 sites, found %d" % total)
 open(path, "w").write(src)
 print("custom.js tireP bar->psi patch: 12 sites")
+PYEOF
+
+# Korea units for the bundled copy only: without a car profile the built-in
+# styles fall back to metric L/100km, and custom pages default the same way.
+# This fork's car is Korean, so AVG FUEL shows km/L (100 / L-per-100km).
+cat > "$WORK/assets/meters/js/car-profile.js" <<'EOF'
+/* MiatOff Meters (Android box): Korea display units; other profile parts
+ * keep the built-in ND values (see meters/js/data.js carProfile()). */
+window.MeterCarProfile = {"units":{"speed":"km/h","distance":"km","temperature":"C","power":"PS","torque":"Nm","consumption":"km/L"}};
+EOF
+python3 - "$WORK/assets/meters/js/custom.js" <<'PYEOF'
+import sys
+path = sys.argv[1]
+src = open(path).read()
+old = "units: { speed: 'km/h', distance: 'km', temperature: 'C', power: 'PS', torque: 'Nm', consumption: 'L/100km' } };"
+new = "units: { speed: 'km/h', distance: 'km', temperature: 'C', power: 'PS', torque: 'Nm', consumption: 'km/L' } };"
+if src.count(old) != 1:
+    sys.exit("custom.js VEHICLE units patch: expected 1 site, found %d" % src.count(old))
+open(path, "w").write(src.replace(old, new))
+print("custom.js VEHICLE consumption patch: km/L")
 PYEOF
 
 if [ ! -f "$KEYSTORE" ]; then

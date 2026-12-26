@@ -6,9 +6,38 @@ the tools check the car first and change nothing they do not recognise. The Mete
 other cars with the same head unit (from v1.0.2-rc.2 on), to fit the gauges to them. The installer was built and
 tested on the MX-5; it never looks at the model, only at the firmware and the file hashes.
 
-## Unreleased
+## v1.0.5-rc.1-ko.23
 
+meters-box v2.1: 실차 피드백 수정 5가지.
 
+- AVG FUEL이 km/L로 표시됩니다 (한국 단위 프로필 내장, 기존 L/100km로 떨어지던 문제 수정).
+- G-FORCE 페이지 무반응 수정: CAN G 프레임을 매 버스트 읽고, 정지 상태 영점 학습과
+  속도 미분/속도×요레이트 대체값으로 반응을 유지합니다. 상태줄에 실시간 G 값을 표시합니다.
+- 타이어 정보(TPMS)가 안 뜨던 문제 수정: 콜렉터가 불완전 ARP 항목과 CMU AP 첫 리스
+  주소(192.168.53.20)까지 탐색하고, 탐색 결과를 collector.log에 기록합니다.
+- CMU Wi-Fi AP가 재부팅 후에도 자동으로 켜집니다 (콜렉터 시작 시 순정 AP 시작,
+  `MO_WIFI_AP=0`으로 끌 수 있음). 스틱으로 콜렉터를 갱신한 뒤부터 적용됩니다.
+- 남은 연료량 표시가 5분 평균으로만 갱신됩니다 (첫 값 즉시, 주유 같은 큰 점프는 조기 반영).
+
+주의: APK 서명 키가 기존과 다릅니다. 박스에서 기존 앱을 삭제한 뒤 설치해야 하며,
+홈 타일 배정과 트립이 초기화됩니다. 실차 확인 전입니다.
+
+자산: `miatoff-meters-box-v2.1.apk` (카박스용 앱), `miatoff-stick-ko23.zip`
+(FAT32 USB 루트에 풀어 CMU에 꽂고 Meters REPAIR/재설치).
+
+Korean fork build (meters-box v2.1 + collector). Real-car fixes from 2026-12-26:
+AVG FUEL now shows km/L in the Android box app (bundled Korea units profile;
+it fell back to L/100km). G-FORCE: the CAN G frames (078/079) pass every
+monitor burst instead of one burst in three, a stationary zero offset is
+learned before the car first moves, and speed-derivative / speed×yaw
+fallbacks keep the page responding if the CAN G frames go stale; the status
+line shows the live G values. Fuel level is a 5-minute average (first sample
+immediate, refuel jump early) instead of the sloshing raw value. CMU
+collector: TPMS bridge discovery also tries incomplete ARP entries and the
+CMU AP's usual first lease (192.168.53.20) and logs discovery state, and the
+stock Wi-Fi AP is started at boot (collector start, retrying while the
+driver comes up; `MO_WIFI_AP=0` opts out) so it survives reboots without the
+toggle stick. Not yet verified in the car.
 
 ## v1.0.5-rc.1-ko.14
 

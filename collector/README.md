@@ -14,6 +14,15 @@
 - **smdb safety:** at most one `smdb-read` at a time, no timeout, and the collector never sends a signal
   to `smdb-read`. If the collector stops, a running `smdb-read` simply finishes. Background: an aborted
   `smdb-read` can hold the smdb lock, after which the unit restarts itself (docs/13).
+- **TPMS bridge discovery:** last host that answered, the phone-hotspot gateway (192.168.43.1), complete
+  ARP entries, the CMU AP's usual first DHCP lease (192.168.53.20), then incomplete ARP entries — a bridge
+  that only serves HTTP may never have talked to the unit, so its ARP entry can stay incomplete. Discovery
+  state changes are logged to `collector.log` (`tpms ok …` / `tpms bridge not found …`).
+- **Wi-Fi AP autostart (fork):** at start the collector also starts the stock CMU access point
+  (`/jci/scripts/jci-wifiap.sh start`, SSID `CMU-<mac>`, 192.168.53.1), retrying for a few minutes while
+  the Wi-Fi driver comes up, so the TPMS bridge box can rejoin after every reboot without the toggle
+  stick. The collector is started at boot from `stage_gap2.sh`. `MO_WIFI_AP=0` opts out; wireless
+  CarPlay may drop while the AP is on. Stopping the collector does not stop the AP.
 - Only BusyBox and Mazda's own programs; nothing to compile. Everything stays in `/tmp/miatoff` (RAM):
   `live.txt`, `slow.txt`, `collector.pid`, `collector.log`. Runs at `nice 5`. If `dbus-monitor` stops, it restarts
   after 2 s. A second instance stops immediately.

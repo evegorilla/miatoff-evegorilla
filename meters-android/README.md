@@ -129,3 +129,19 @@ each TPMS diagnostic poll. **TireP is in bar** (`raw * 0.01373`), matching
 the Meters channel's canonical unit; the CMU built-in TIRES page converts
 bar × 14.5038 to psi. The old bridge v1.3 served psi instead, which made
 the CMU page show ~493 psi — do not reintroduce that.
+
+## v2.1 real-car fixes (2026-12-26)
+
+- **AVG FUEL in km/L:** `build.sh` bundles a Korea units car profile
+  (and patches the custom-pages default), so the INFO tile no longer
+  falls back to L/100km.
+- **G-FORCE response:** CAN G frames (`078`/`079`) are fast IDs now
+  (every burst, 30 ms decimation) instead of one slow-group burst in
+  three. `GForce.java` learns a stationary zero offset before the car
+  first moves (capped at 0.25 G) and falls back to speed-derivative
+  gLong / speed×yaw gLat when the CAN G frames are stale for over
+  2 s. The status line shows the live `G lat/long` values.
+- **Fuel level:** `FuelLevel.java` publishes a 5-minute average
+  (first sample immediate; a sustained jump of 8+ points publishes
+  after 60 s, e.g. refuelling) instead of the sloshing raw level.
+- Tests: `tests/FuelLevelGForceTest.java` covers both helpers.

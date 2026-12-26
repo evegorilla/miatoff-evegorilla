@@ -14,6 +14,12 @@
 #   or the phone joins the unit's own CarPlay AP (no Wi-Fi client mode on
 #   some markets; the bridge then has a DHCP address, found via the ARP
 #   table). Absent bridge or Wi-Fi just leaves the tire tiles at '--'.
+# Wi-Fi AP (fork, 2026-12-26): at collector start the stock CMU access
+#   point is started too (jci-wifiap.sh start, SSID "CMU-<mac>",
+#   192.168.53.1), so the bridge box can join after every reboot
+#   without the toggle stick. The collector itself is started at boot
+#   from stage_gap2.sh, which is what makes the AP come back. Set
+#   MO_WIFI_AP=0 to opt out. Wireless CarPlay may drop while it is on.
 #
 # Output: $OUT_DIR/live.txt, one "Field=value" per line with raw values and the
 # smdb field names, rewritten in place with LiveSeq as the last line. Fields
@@ -48,6 +54,9 @@ TPMS_S="${MO_TPMS_S:-2}"
 ARP_FILE="${MO_ARP_FILE:-/proc/net/arp}" # test hook; AP clients show up here
 TPMS_HOST=                               # last bridge host that answered
 WGET="${MO_WGET:-wget}"
+WIFI_AP="${MO_WIFI_AP:-1}"               # 0: do not start the stock CMU AP
+WIFIAP_SH="${MO_WIFIAP_SH:-/jci/scripts/jci-wifiap.sh}" # test hook
+AP_PID=
 
 LIVE="$OUT_DIR/live.txt"
 SLOW="$OUT_DIR/slow.txt"
@@ -101,30 +110,49 @@ tpms_fetch() {   # $1 = URL; success leaves the filtered lines in $TPMS.tmp
         awk '/^Tire[PT][1-4]=-?[0-9]+(\.[0-9]+)?$/ { print }' > "$TPMS.tmp" && [ -s "$TPMS.tmp" ]
 }
 
+TPMS_STATE=                              # last logged discovery state
+tpms_note() {                            # log only on change (tmpfs log)
+    [ "$1" = "$TPMS_STATE" ] && return 0
+    TPMS_STATE=$1
+    log "tpms $1"
+}
+
 tpms_round() {
     local host seen=" " tried=0
     if [ -n "$TPMS_URL" ]; then
-        if tpms_fetch "$TPMS_URL"; then mv -f "$TPMS.tmp" "$TPMS"; else rm -f "$TPMS.tmp" "$TPMS"; fi
+        if tpms_fetch "$TPMS_URL"; then
+            mv -f "$TPMS.tmp" "$TPMS"; tpms_note "ok $TPMS_URL"
+        else
+            rm -f "$TPMS.tmp" "$TPMS"; tpms_note "no answer from $TPMS_URL"
+        fi
         return 0
     fi
-    # Discover: last host that answered, the phone-hotspot gateway, then
-    # every complete ARP entry (the phone on the unit's CarPlay AP; the
-    # iPhone is there too and simply refuses the connection). Capped so a
-    # busy network cannot stretch the round.
+    # Discover: last host that answered, the phone-hotspot gateway,
+    # complete ARP entries, the CMU AP's usual first DHCP lease
+    # (192.168.53.20, seen in the car 2026-12-26), then incomplete ARP
+    # entries too — a bridge that only serves HTTP may never have
+    # talked to the unit, so its ARP entry can stay incomplete and it
+    # was never tried before, leaving the tire tiles at '--'. The
+    # iPhone on the AP simply refuses. Capped so a busy network cannot
+    # stretch the round.
     for host in $TPMS_HOST 192.168.43.1 \
-            $(awk 'NR > 1 && $3 != "0x0" && $4 != "00:00:00:00:00:00" { print $1 }' "$ARP_FILE" 2>/dev/null); do
+            $(awk 'NR > 1 && $3 != "0x0" && $4 != "00:00:00:00:00:00" { print $1 }' "$ARP_FILE" 2>/dev/null) \
+            192.168.53.20 \
+            $(awk 'NR > 1 && ($3 == "0x0" || $4 == "00:00:00:00:00:00") { print $1 }' "$ARP_FILE" 2>/dev/null); do
         case "$seen" in *" $host "*) continue ;; esac
         seen="$seen$host "
         tried=$((tried + 1))
-        [ "$tried" -le 8 ] || break
+        [ "$tried" -le 10 ] || break
         if tpms_fetch "http://$host:8765/live.txt"; then
             TPMS_HOST=$host
             mv -f "$TPMS.tmp" "$TPMS"
+            tpms_note "ok http://$host:8765/live.txt"
             return 0
         fi
     done
     TPMS_HOST=
     rm -f "$TPMS.tmp" "$TPMS"
+    tpms_note "bridge not found (tried:$seen)"
 }
 
 tpms_loop() {
@@ -132,6 +160,35 @@ tpms_loop() {
         tpms_round
         sleep "$TPMS_S"
     done
+}
+
+# Stock CMU Wi-Fi AP, started at boot via the collector (see header).
+# One attempt: no-op when opted out, when the stock script is absent,
+# or when hostapd already runs (toggle stick / CarPlay AP). The start
+# script is Mazda's own; its module-load noise goes to the log.
+wifi_ap_once() {
+    [ "$WIFI_AP" = 1 ] || return 0
+    [ -f "$WIFIAP_SH" ] || return 0
+    if ps 2>/dev/null | grep -q '[h]ostapd'; then
+        log "wifi AP already running"
+        return 0
+    fi
+    log "starting wifi AP via $WIFIAP_SH start"
+    sh "$WIFIAP_SH" start >> "$LOG" 2>&1
+}
+
+# The Wi-Fi driver may not be ready when stage_gap2.sh starts the
+# collector, so retry for a few minutes in the background. Stopping
+# the collector stops the retry loop, not the AP itself.
+wifi_ap_loop() {
+    local i=0
+    while [ "$i" -lt 18 ]; do
+        wifi_ap_once
+        ps 2>/dev/null | grep -q '[h]ostapd' && return 0
+        i=$((i + 1))
+        sleep 10
+    done
+    log "wifi AP did not come up after retries"
 }
 
 # dbus-monitor text -> live.txt. Values of the last signal of each kind are
@@ -221,6 +278,7 @@ stop() {
     [ -z "$MON_PID" ] || kill "$MON_PID" 2>/dev/null         # awk then sees end of input, flushes, exits
     [ -z "$SLOW_PID" ] || kill "$SLOW_PID" 2>/dev/null       # the loop only, never smdb-read
     [ -z "$TPMS_PID" ] || kill "$TPMS_PID" 2>/dev/null
+    [ -z "$AP_PID" ] || kill "$AP_PID" 2>/dev/null           # retry loop only, not hostapd
     [ -z "$AWK_PID" ] || wait "$AWK_PID" 2>/dev/null
     rm -f "$PIDFILE" "$SLOW.tmp" "$TPMS.tmp" "$FIFO"
     exit 0
@@ -237,6 +295,7 @@ renice -n 5 -p $$ >/dev/null 2>&1 || true
 log "started (bus $BUS, slow every ${SLOW_S}s)"
 
 if [ "$ONESHOT" = 1 ]; then
+    wifi_ap_once
     slow_round
     tpms_round
     fast_pipeline
@@ -245,6 +304,8 @@ if [ "$ONESHOT" = 1 ]; then
 fi
 
 trap stop TERM INT HUP
+wifi_ap_loop &
+AP_PID=$!
 slow_loop &
 SLOW_PID=$!
 tpms_loop &
