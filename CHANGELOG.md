@@ -6,6 +6,29 @@ the tools check the car first and change nothing they do not recognise. The Mete
 other cars with the same head unit (from v1.0.2-rc.2 on), to fit the gauges to them. The installer was built and
 tested on the MX-5; it never looks at the model, only at the firmware and the file hashes.
 
+## v1.0.5-rc.1-ko.24
+
+CMU Wi-Fi AP 자동 시작 수정 (카플레이 유지). 실차 확인 전입니다.
+
+- 무선 카플레이 AP가 먼저 떠 있으면(2026-12-27 실차: REPAIR 후 재부팅해도
+  `CMU-<mac>`가 안 뜸) 콜렉터가 그 AP를 밀어내지 않고 유지합니다. 예전에는
+  hostapd가 돌면 AP 시작을 건너뛰고 재시도까지 끝내서, 카플레이가 끝나도
+  CMU AP가 영영 안 떴습니다. 이제 카플레이 AP가 끝날 때까지 기다렸다가
+  그때 CMU AP를 시작합니다.
+- 카플레이 AP 망에 붙은 브리지 박스를 찾을 수 있게, TPMS 탐색에 기본
+  게이트웨이와 DHCP 리스 주소를 추가했습니다 (기존 ARP/192.168.53.20 탐색 유지).
+
+자산: `miatoff-stick-ko24.zip` (FAT32 USB 루트에 풀어 CMU에 꽂고
+Meters REPAIR/재설치). APK 변경 없음 (meters-box v2.1 그대로).
+
+Collector fix, not yet verified in the car: when the wireless CarPlay AP
+wins the hostapd race, the collector now keeps that AP instead of giving
+up — it waits and starts the stock CMU AP only once the CarPlay AP ends
+(before, the retry loop ended at once and CMU-<mac> never appeared).
+TPMS bridge discovery also tries the default gateway and DHCP lease
+addresses, so a bridge box joined to the CarPlay AP network is found
+there. Stick only; the meters-box APK is unchanged (v2.1).
+
 ## v1.0.5-rc.1-ko.23
 
 meters-box v2.1: 실차 피드백 수정 5가지.

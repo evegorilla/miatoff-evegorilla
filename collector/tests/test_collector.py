@@ -155,12 +155,20 @@ def make_fixture(work: Path):
     # AP, the hotspot gateway when the phone is not there) refuses.
     write(work / "bin/wget",
           '#!/bin/sh\nfor a in "$@"; do url=$a; done\necho "$url" >> "$MO_DATA/wget.log"\n'
-          'case "$url" in *bridge*|*192.168.53.77*|*192.168.53.99*) '
+          'case "$url" in *bridge*|*192.168.53.77*|*192.168.53.99*|*192.168.50.37*) '
           'printf "TireP1=2.31\\nTireP2=2.29\\nTireT1=24\\nVehicleSpeed=99999\\nLiveSeq=7\\n" ;; '
           '*) exit 1 ;; esac\n', 0o755)
-    # jci-wifiap.sh: records how the collector called it (AP autostart).
+    # jci-wifiap.sh: records how the collector called it (AP autostart)
+    # and brings hostapd up, like the stock script.
     write(work / "bin/jci-wifiap.sh",
-          '#!/bin/sh\necho "$@" >> "$MO_DATA/wifiap.log"\n', 0o755)
+          '#!/bin/sh\necho "$@" >> "$MO_DATA/wifiap.log"\necho 1 > "$MO_DATA/hostapd.state"\n', 0o755)
+    # ps: hostapd only while the state file says so (CarPlay AP or ours).
+    write(work / "bin/ps",
+          '#!/bin/sh\n[ "$(cat "$MO_DATA/hostapd.state" 2>/dev/null)" = 1 ] '
+          '&& echo " 123 root hostapd /etc/hostapd.conf"\necho " 1 root init"\n', 0o755)
+    write(work / "data/route.txt",
+          "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n")
+    write(work / "data/leases.txt", "")
     shutil.copy(SCRIPT, work / "miatoff-collector.sh")
     (work / "out").mkdir()
 
@@ -171,9 +179,12 @@ def start(work: Path, oneshot: bool, smdb_sleep: str = "", slow_s: str = "10", m
            "MO_DATA": "W/data", "MO_ONESHOT": "1" if oneshot else "0", "MO_SMDB_SLEEP": smdb_sleep,
            "MO_SLOW_S": slow_s, "MO_WGET": "W/bin/wget", "MO_TPMS_URL": tpms_url,
            "MO_ARP_FILE": "W/data/arp.txt", "MO_WIFI_AP": wifi_ap,
-           "MO_WIFIAP_SH": "W/bin/jci-wifiap.sh"}
+           "MO_WIFIAP_SH": "W/bin/jci-wifiap.sh", "MO_WIFI_AP_POLL_S": "1",
+           "MO_ROUTE_FILE": "W/data/route.txt", "MO_LEASES_FILE": "W/data/leases.txt",
+           "PATH": "W/bin:" + os.environ.get("PATH", "/usr/bin:/bin")}
     if DOCKER_IMAGE:
         env = {k: v.replace("W/", "/w/") for k, v in env.items()}
+        env["PATH"] = "/w/bin:/usr/bin:/bin"
         args = ["docker", "run", "--rm", "--name", f"mo-collector-{work.name}", "-v", f"{work}:/w"]
         for k, v in env.items():
             args += ["-e", f"{k}={v}"]
@@ -301,6 +312,54 @@ def main():
         wifiap = (work / "data/wifiap.log").read_text().splitlines() \
             if (work / "data/wifiap.log").exists() else []
         check(wifiap == ["start"], f"stock wifi AP started once ({wifiap})")
+
+        # --- TPMS discovery on the kept CarPlay AP network: the bridge
+        # box is a DHCP lease there (192.168.50.37), not in ARP yet;
+        # the gateway (192.168.50.1, route hex 0132A8C0) refuses.
+        work = base / "discover-lease"
+        make_fixture(work)
+        write(work / "data/arp.txt",
+              "IP address       HW type     Flags       HW address            Mask     Device\n")
+        write(work / "data/route.txt",
+              "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n"
+              "wlan0\t00000000\t0132A8C0\t0003\t0\t0\t0\t00000000\t0\t0\t0\n")
+        write(work / "data/leases.txt",
+              "1893456000 aa:bb:cc:dd:ee:03 192.168.50.37 bridge-box *\n")
+        proc = start(work, oneshot=True, tpms_url="")
+        out = proc.communicate(timeout=300)[0]
+        live = read_live(work)
+        tried = (work / "data/wget.log").read_text().splitlines() if (work / "data/wget.log").exists() else []
+        check(proc.returncode == 0 and live.get("TireP1") == "2.31"
+              and tried == ["http://192.168.50.1:8765/live.txt",
+                            "http://192.168.50.37:8765/live.txt"],
+              f"bridge found via gateway + DHCP lease on the CarPlay network ({tried})")
+
+        # --- wireless CarPlay AP already up: keep it (no CMU AP start
+        # attempt, retry loop must not give up), start the CMU AP only
+        # once it ends.
+        work = base / "carplay-ap"
+        make_fixture(work)
+        write(work / "data/hostapd.state", "1\n")
+        proc = start(work, oneshot=False, wifi_ap="1")
+        check(wait_for(lambda: (work / "out/collector.pid").exists()
+                       and "VehicleSpeed" in read_live(work), 30),
+              "service runs while the CarPlay AP is up")
+        time.sleep(2.5)
+        wifiap = (work / "data/wifiap.log").read_text().splitlines() \
+            if (work / "data/wifiap.log").exists() else []
+        check(wifiap == [], f"CarPlay AP kept, CMU AP not forced ({wifiap})")
+        write(work / "data/hostapd.state", "0\n")
+        check(wait_for(lambda: (work / "data/wifiap.log").exists()
+                       and (work / "data/wifiap.log").read_text().splitlines() == ["start"], 10),
+              "CMU AP started after the CarPlay AP ended")
+        sh(work, "kill -TERM $(cat W/out/collector.pid)")
+        try:
+            proc.wait(timeout=20)
+            stopped = True
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            stopped = False
+        check(stopped, "collector stops on TERM after the AP wait")
 
         # --- running service: restart of dbus-monitor, single instance, clean stop
         work = base / "loop"

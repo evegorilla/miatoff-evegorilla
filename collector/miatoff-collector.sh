@@ -19,7 +19,13 @@
 #   192.168.53.1), so the bridge box can join after every reboot
 #   without the toggle stick. The collector itself is started at boot
 #   from stage_gap2.sh, which is what makes the AP come back. Set
-#   MO_WIFI_AP=0 to opt out. Wireless CarPlay may drop while it is on.
+#   MO_WIFI_AP=0 to opt out. If another AP already runs (wireless
+#   CarPlay, seen in the car 2026-12-27: its hostapd won the race and
+#   CMU-<mac> never appeared), that AP is kept, not pushed out: the
+#   collector waits and starts the CMU AP only once the other AP ends,
+#   and meanwhile bridge discovery also tries that network's gateway
+#   and DHCP leases, so a bridge box joined to the CarPlay AP is found
+#   there.
 #
 # Output: $OUT_DIR/live.txt, one "Field=value" per line with raw values and the
 # smdb field names, rewritten in place with LiveSeq as the last line. Fields
@@ -56,6 +62,9 @@ TPMS_HOST=                               # last bridge host that answered
 WGET="${MO_WGET:-wget}"
 WIFI_AP="${MO_WIFI_AP:-1}"               # 0: do not start the stock CMU AP
 WIFIAP_SH="${MO_WIFIAP_SH:-/jci/scripts/jci-wifiap.sh}" # test hook
+WIFI_AP_POLL_S="${MO_WIFI_AP_POLL_S:-10}" # AP wait/retry interval
+ROUTE_FILE="${MO_ROUTE_FILE:-/proc/net/route}" # test hook; default gateway
+LEASES_FILE="${MO_LEASES_FILE:-}"        # test hook; empty: dnsmasq lease files
 AP_PID=
 
 LIVE="$OUT_DIR/live.txt"
@@ -117,6 +126,41 @@ tpms_note() {                            # log only on change (tmpfs log)
     log "tpms $1"
 }
 
+# Default gateway (the phone/box hotspot when the unit is a client).
+# /proc/net/route stores it as little-endian hex; BusyBox awk has no
+# strtonum, so convert digit by digit. Prints nothing without a route.
+tpms_gateway() {
+    awk '
+        function hex2(s,   v, i) {
+            v = 0
+            for (i = 1; i <= length(s); i++)
+                v = v * 16 + index("0123456789ABCDEF", toupper(substr(s, i, 1))) - 1
+            return v
+        }
+        $2 == "00000000" && $3 != "00000000" {
+            print hex2(substr($3, 7, 2)) "." hex2(substr($3, 5, 2)) "." \
+                  hex2(substr($3, 3, 2)) "." hex2(substr($3, 1, 2))
+            exit
+        }' "$ROUTE_FILE" 2>/dev/null
+}
+
+# DHCP lease addresses (dnsmasq format: expiry mac ip hostname id).
+# When the wireless CarPlay AP is up instead of the CMU AP, the bridge
+# box joined to it is a lease here even before it shows in ARP.
+tpms_leases() {
+    local f
+    if [ -n "$LEASES_FILE" ]; then
+        set -- "$LEASES_FILE"
+    else
+        set -- /tmp/dnsmasq.leases /var/lib/misc/dnsmasq.leases /tmp/dnsmasq/dnsmasq.leases
+    fi
+    for f in "$@"; do
+        [ -f "$f" ] || continue
+        awk '$3 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ { print $3; if (++n >= 4) exit }' \
+            "$f" 2>/dev/null
+    done
+}
+
 tpms_round() {
     local host seen=" " tried=0
     if [ -n "$TPMS_URL" ]; then
@@ -127,15 +171,17 @@ tpms_round() {
         fi
         return 0
     fi
-    # Discover: last host that answered, the phone-hotspot gateway,
-    # complete ARP entries, the CMU AP's usual first DHCP lease
-    # (192.168.53.20, seen in the car 2026-12-26), then incomplete ARP
-    # entries too — a bridge that only serves HTTP may never have
-    # talked to the unit, so its ARP entry can stay incomplete and it
-    # was never tried before, leaving the tire tiles at '--'. The
-    # iPhone on the AP simply refuses. Capped so a busy network cannot
-    # stretch the round.
-    for host in $TPMS_HOST 192.168.43.1 \
+    # Discover: last host that answered, the default gateway and DHCP
+    # leases (the bridge on the wireless CarPlay AP's network, which
+    # is kept instead of the CMU AP — see wifi_ap_once), the
+    # phone-hotspot gateway, complete ARP entries, the CMU AP's usual
+    # first DHCP lease (192.168.53.20, seen in the car 2026-12-26),
+    # then incomplete ARP entries too — a bridge that only serves HTTP
+    # may never have talked to the unit, so its ARP entry can stay
+    # incomplete and it was never tried before, leaving the tire
+    # tiles at '--'. The iPhone on the AP simply refuses. Capped so a
+    # busy network cannot stretch the round.
+    for host in $TPMS_HOST $(tpms_gateway) $(tpms_leases) 192.168.43.1 \
             $(awk 'NR > 1 && $3 != "0x0" && $4 != "00:00:00:00:00:00" { print $1 }' "$ARP_FILE" 2>/dev/null) \
             192.168.53.20 \
             $(awk 'NR > 1 && ($3 == "0x0" || $4 == "00:00:00:00:00:00") { print $1 }' "$ARP_FILE" 2>/dev/null); do
@@ -163,30 +209,53 @@ tpms_loop() {
 }
 
 # Stock CMU Wi-Fi AP, started at boot via the collector (see header).
-# One attempt: no-op when opted out, when the stock script is absent,
-# or when hostapd already runs (toggle stick / CarPlay AP). The start
-# script is Mazda's own; its module-load noise goes to the log.
+# Returns: 0 = done (opted out, no stock script, or our AP is up),
+# 1 = start attempted but AP not up yet (retry, capped by the loop),
+# 2 = another AP already runs (wireless CarPlay): keep it and wait —
+# never push it out, and do not count the wait as a failed retry, or
+# CMU-<mac> never appears once CarPlay ends (seen 2026-12-27). The
+# start script is Mazda's own; its module-load noise goes to the log.
+AP_WAIT_LOGGED=
+AP_JUST_STARTED=
+hostapd_running() { ps 2>/dev/null | grep -q '[h]ostapd'; }
+
 wifi_ap_once() {
     [ "$WIFI_AP" = 1 ] || return 0
     [ -f "$WIFIAP_SH" ] || return 0
-    if ps 2>/dev/null | grep -q '[h]ostapd'; then
-        log "wifi AP already running"
-        return 0
+    if hostapd_running; then
+        # hostapd right after our own start attempt is our AP; one
+        # that was already there before any attempt is CarPlay's.
+        [ -n "$AP_JUST_STARTED" ] && return 0
+        if [ -z "$AP_WAIT_LOGGED" ]; then
+            AP_WAIT_LOGGED=1
+            log "wifi AP already running (CarPlay?); keeping it, CMU AP starts when it ends"
+            ps 2>/dev/null | grep '[h]ostapd' >> "$LOG"
+        fi
+        return 2
     fi
+    AP_WAIT_LOGGED=
+    AP_JUST_STARTED=1
     log "starting wifi AP via $WIFIAP_SH start"
     sh "$WIFIAP_SH" start >> "$LOG" 2>&1
+    hostapd_running && return 0
+    AP_JUST_STARTED=
+    return 1
 }
 
 # The Wi-Fi driver may not be ready when stage_gap2.sh starts the
-# collector, so retry for a few minutes in the background. Stopping
-# the collector stops the retry loop, not the AP itself.
+# collector, so retry start attempts for a few minutes in the
+# background; waiting for a CarPlay AP to end is not capped. Stopping
+# the collector stops this loop, not the AP itself.
 wifi_ap_loop() {
-    local i=0
-    while [ "$i" -lt 18 ]; do
+    local tries=0 rc
+    while [ "$tries" -lt 18 ]; do
         wifi_ap_once
-        ps 2>/dev/null | grep -q '[h]ostapd' && return 0
-        i=$((i + 1))
-        sleep 10
+        rc=$?
+        case "$rc" in
+            0) return 0 ;;
+            1) tries=$((tries + 1)) ;;
+        esac
+        sleep "$WIFI_AP_POLL_S"
     done
     log "wifi AP did not come up after retries"
 }
