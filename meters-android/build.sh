@@ -1,69 +1,21 @@
 #!/bin/sh
-# Builds miatoff-meters-box.apk without Gradle: javac + aapt2 + d8 + zipalign + apksigner,
-# modeled on ../bridge/build.sh. Meters UI assets are copied from ../meters at build time
-# (index.html + the js it loads + fonts + sounds; no designer/tests/overview/home-menus).
+# Builds RaceLink APK without Gradle: javac + aapt2 + d8 + zipalign + apksigner.
+# Signal forwarding only (OBDLink MX+ + RaceBox Mini -> live.txt); no gauge assets.
 # Defaults point at the toolchain already on this machine; override with JAVA_HOME / ANDROID_SDK.
 set -eu
 cd "$(dirname "$0")"
 
-JAVA_HOME="${JAVA_HOME:-$HOME/workspace/build-leankey/toolchain}"
-ANDROID_SDK="${ANDROID_SDK:-$HOME/workspace/build-leankey/sdk}"
+JAVA_HOME="${JAVA_HOME:-$HOME/workspace/build-android/jdk}"
+ANDROID_SDK="${ANDROID_SDK:-$HOME/workspace/build-android/sdk}"
 BT="$ANDROID_SDK/build-tools/29.0.3"
 ANDROID_JAR="$ANDROID_SDK/platforms/android-29/android.jar"
-OUT="${1:-$HOME/workspace/your_files/miatoff-meters-box-v2.1.apk}"
+OUT="${1:-$HOME/workspace/your_files/racelink-v3.0.1.apk}"
 WORK=build
 KEYSTORE=debug.keystore
 
 export PATH="$JAVA_HOME/bin:$PATH"
 rm -rf "$WORK"
-mkdir -p "$WORK/classes" "$WORK/gen" "$WORK/assets/meters/js" "$WORK/assets/meters/fonts" "$WORK/assets/meters/sounds"
-
-# --- Meters assets (exactly what meters/index.html references) ---
-cp ../meters/index.html "$WORK/assets/meters/"
-for js in gauges car-profile units data power fx cyber y2077 custom-pages custom shiftsound app; do
-    cp "../meters/js/$js.js" "$WORK/assets/meters/js/"
-done
-cp ../meters/fonts/*.ttf ../meters/fonts/OFL-*.txt "$WORK/assets/meters/fonts/"
-cp ../meters/sounds/*.wav "$WORK/assets/meters/sounds/"
-
-# Tire-pressure unit fix for the bundled copy only (repo files untouched):
-# the tireP channel is bar (built-in TIRES page shows bar * 14.5038 psi), but the
-# custom pages read the channel as psi directly. Convert in custom.js's value map.
-python3 - "$WORK/assets/meters/js/custom.js" <<'PYEOF'
-import sys
-path = sys.argv[1]
-src = open(path).read()
-total = 0
-for i in range(1, 5):
-    old = "tireP%d: nul(v.tireP%d)" % (i, i)
-    new = "tireP%d: nul(v.tireP%d == null ? null : v.tireP%d * 14.5038)" % (i, i, i)
-    total += src.count(old)
-    src = src.replace(old, new)
-if total != 12:
-    sys.exit("custom.js tireP patch: expected 12 sites, found %d" % total)
-open(path, "w").write(src)
-print("custom.js tireP bar->psi patch: 12 sites")
-PYEOF
-
-# Korea units for the bundled copy only: without a car profile the built-in
-# styles fall back to metric L/100km, and custom pages default the same way.
-# This fork's car is Korean, so AVG FUEL shows km/L (100 / L-per-100km).
-cat > "$WORK/assets/meters/js/car-profile.js" <<'EOF'
-/* MiatOff Meters (Android box): Korea display units; other profile parts
- * keep the built-in ND values (see meters/js/data.js carProfile()). */
-window.MeterCarProfile = {"units":{"speed":"km/h","distance":"km","temperature":"C","power":"PS","torque":"Nm","consumption":"km/L"}};
-EOF
-python3 - "$WORK/assets/meters/js/custom.js" <<'PYEOF'
-import sys
-path = sys.argv[1]
-src = open(path).read()
-old = "units: { speed: 'km/h', distance: 'km', temperature: 'C', power: 'PS', torque: 'Nm', consumption: 'L/100km' } };"
-new = "units: { speed: 'km/h', distance: 'km', temperature: 'C', power: 'PS', torque: 'Nm', consumption: 'km/L' } };"
-if src.count(old) != 1:
-    sys.exit("custom.js VEHICLE units patch: expected 1 site, found %d" % src.count(old))
-open(path, "w").write(src.replace(old, new))
-print("custom.js VEHICLE consumption patch: km/L")
-PYEOF
+mkdir -p "$WORK/classes" "$WORK/gen" "$WORK/assets"
 
 if [ ! -f "$KEYSTORE" ]; then
     keytool -genkeypair -keystore "$KEYSTORE" -storepass android -keypass android \

@@ -1,12 +1,11 @@
-# MiatOff Meters (Android AI box)
+# RaceLink (Android AI box)
 
-Meters gauges (`../meters/`) in a fullscreen landscape WebView, with an Android
-equivalent of the CMU collector: the CMU collector reads Mazda D-Bus/smdb, so
-this app listens to the HS-CAN broadcast frames via a paired OBDLink MX+
-(Bluetooth SPP), decoded per `MX5ND_6thGenMazda_HSCAN.dbc` from
-[CAN_DBC_6thGenMazda](https://github.com/berumiya/CAN_DBC_6thGenMazda)
-by berumiya 990S labo, licensed CC-BY 4.0. Signal definitions used here are
-derived from that DBC; see `CanDecoder.java` for the table in code.
+Signal forwarding only: receives OBDLink MX+ (Bluetooth SPP CAN/OBD) and
+RaceBox Mini (BLE GPS) and serves `http://<box IP>:8765/live.txt` for the
+CMU Race screen. Status screen only — no gauges, no home launcher
+(removed in v3.0; package `org.miatoff.metersbox` kept so it installs
+over meters-box v2.2).
+
 
 ## Collector design (v1.7)
 

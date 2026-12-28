@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.miatoff.metersbox"
-    android:versionCode="13"
-    android:versionName="2.2">
+    android:versionCode="15"
+    android:versionName="3.0.1">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="31" />
 
@@ -23,32 +23,22 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- App picker needs to list launchable apps (Android 11+ visibility) -->
-    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
-
     <application
-        android:label="MiatOff Home"
+        android:label="RaceLink"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity
-            android:name=".HomeActivity"
+            android:name=".MainActivity"
             android:exported="true"
+            android:label="RaceLink"
             android:screenOrientation="landscape"
             android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.HOME" />
-                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
-        <activity
-            android:name=".MainActivity"
-            android:exported="false"
-            android:label="MiatOff Meters"
-            android:screenOrientation="landscape"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
         <service
             android:name=".CollectorService"
             android:exported="false"

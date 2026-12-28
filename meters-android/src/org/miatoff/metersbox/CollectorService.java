@@ -203,7 +203,7 @@ public class CollectorService extends Service {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26 && nm != null) {
             nm.createNotificationChannel(new NotificationChannel(
-                    CHANNEL_ID, "MiatOff Meters 수집", NotificationManager.IMPORTANCE_LOW));
+                    CHANNEL_ID, "RaceLink 신호 수집", NotificationManager.IMPORTANCE_LOW));
         }
         Intent open = new Intent(this, MainActivity.class);
         PendingIntent pi = PendingIntent.getActivity(this, 0, open,
@@ -212,8 +212,8 @@ public class CollectorService extends Service {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(this, CHANNEL_ID)
                 : new Notification.Builder(this);
-        return b.setContentTitle("MiatOff Meters")
-                .setContentText("CAN 수집 · TPMS 브리지 실행 중")
+        return b.setContentTitle("RaceLink")
+                .setContentText("OBDLink · RaceBox 수신 → live.txt 전송 중")
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentIntent(pi)
                 .setOngoing(true)
@@ -244,7 +244,7 @@ public class CollectorService extends Service {
         raceBox.start();
         worker = new Thread(new Runnable() {
             @Override public void run() { collectorLoop(device); }
-        }, "meters-collector");
+        }, "racelink-collector");
         worker.start();
         notifyStatus();
     }
@@ -910,7 +910,7 @@ public class CollectorService extends Service {
                 if (parts.length >= 2) path = parts[1];
             }
             String body = path.startsWith("/live.txt") ? liveText
-                    : "MiatOff Meters TPMS bridge\n" + status + "\n\n" + liveText;
+                    : "RaceLink live bridge\n" + status + "\n\n" + liveText;
             byte[] bytes = body.getBytes("UTF-8");
             OutputStream out = client.getOutputStream();
             String head = "HTTP/1.0 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\n"
