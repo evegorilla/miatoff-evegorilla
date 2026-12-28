@@ -124,6 +124,30 @@ public class CollectorService extends Service {
     private final boolean[] haveTireT = new boolean[4];
     private final AtomicLong liveSeq = new AtomicLong(0);
     private volatile String liveText = "LiveSeq=0\n";
+    // RaceBox Mini GPS (v2.2): BLE client alongside the OBDLink SPP loop.
+    private RaceBoxClient raceBox;
+    private volatile RaceBoxParser.Sample raceBoxSample;
+    private volatile long raceBoxSampleAt = 0;
+    private volatile String raceBoxName = "";
+    private long raceBoxLiveAt = 0;
+
+    public static String raceBoxStatus() {
+        CollectorService s = instance;
+        if (s == null || s.raceBox == null) return "RaceBox Mini: 대기";
+        RaceBoxParser.Sample g = s.raceBoxSample;
+        if (s.raceBox.isConnected()) {
+            return "RaceBox Mini 연결됨" + (g != null ? " · 위성 " + g.sats + " · 25Hz" : "");
+        }
+        return "RaceBox Mini 끊김";
+    }
+
+    private void rebuildLiveText() {
+        long age = raceBoxSampleAt == 0 ? -1
+                : System.currentTimeMillis() - raceBoxSampleAt;
+        liveText = TpmsBridge.formatLiveText(tirePBar, haveTireP, tireTDegC, haveTireT,
+                liveSeq.incrementAndGet(), raceBoxSample,
+                raceBox != null && raceBox.isConnected(), age);
+    }
     private ServerSocket httpSocket;
     private Thread httpThread;
     private volatile double lastSpeedKmh = -1;
@@ -200,6 +224,24 @@ public class CollectorService extends Service {
         running.set(true);
         if (wakeLock != null && !wakeLock.isHeld()) wakeLock.acquire();
         startHttp();
+        raceBox = new RaceBoxClient(this, new RaceBoxClient.Listener() {
+            @Override public void onRaceBoxSample(RaceBoxParser.Sample sample, String name) {
+                raceBoxSample = sample;
+                raceBoxSampleAt = System.currentTimeMillis();
+                raceBoxName = name;
+                // 25 Hz in, live.txt rebuilt at ~5 Hz (CMU polls every 2 s).
+                if (raceBoxSampleAt - raceBoxLiveAt >= 200) {
+                    raceBoxLiveAt = raceBoxSampleAt;
+                    rebuildLiveText();
+                }
+            }
+            @Override public void onRaceBoxState(boolean connected, String name) {
+                raceBoxName = name;
+                rebuildLiveText();
+                notifyStatus();
+            }
+        });
+        raceBox.start();
         worker = new Thread(new Runnable() {
             @Override public void run() { collectorLoop(device); }
         }, "meters-collector");
@@ -209,6 +251,7 @@ public class CollectorService extends Service {
 
     private void stopCollector() {
         running.set(false);
+        if (raceBox != null) { raceBox.stop(); raceBox = null; }
         stopHttp();
         BluetoothSocket s = activeSocket;
         if (s != null) {
@@ -673,8 +716,7 @@ public class CollectorService extends Service {
         } finally {
             standardHeaders(in, out);
         }
-        liveText = TpmsBridge.formatLiveText(tirePBar, haveTireP, tireTDegC, haveTireT,
-                liveSeq.incrementAndGet());
+        rebuildLiveText();
         flush(true);
     }
 

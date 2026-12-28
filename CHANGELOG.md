@@ -6,6 +6,27 @@ the tools check the car first and change nothing they do not recognise. The Mete
 other cars with the same head unit (from v1.0.2-rc.2 on), to fit the gauges to them. The installer was built and
 tested on the MX-5; it never looks at the model, only at the firmware and the file hashes.
 
+## v1.0.5-rc.1-ko.25
+
+meters-box v2.2: RaceBox Mini GPS 수신 추가. 실기기 확인 전입니다.
+
+- 미터박스 앱이 OBDLink MX+와 함께 RaceBox Mini도 BLE로 받아, GPS 좌표·속도·
+  헤딩·위성수·PDOP·G값을 기존 live.txt에 `gps_*`/`racebox_*` 필드로 얹어
+  전송합니다. 앱 상태줄에 RaceBox 연결 상태가 표시됩니다.
+- CMU 화면에 GPS를 표시하는 쪽은 아직 없습니다 (신호 전송까지만).
+- v2.1 위에 바로 덮어 설치할 수 있습니다 (같은 서명 키).
+
+자산: `miatoff-meters-box-v2.2.apk` (카박스용 앱), `miatoff-stick-ko24.zip`
+(스틱 변경 없음, ko.24 그대로).
+
+meters-box v2.2 adds RaceBox Mini reception: the box app now also connects
+to a RaceBox Mini over BLE and forwards GPS position/speed/heading,
+satellite count, PDOP and G values in the existing live.txt bridge as
+`gps_*`/`racebox_*` fields, with connection state on the app status line.
+No CMU-side GPS display yet — signal forwarding only. Installs over v2.1
+(same signing key). Not yet verified with a real RaceBox. Stick unchanged
+(ko.24).
+
 ## v1.0.5-rc.1-ko.24
 
 CMU Wi-Fi AP 자동 시작 수정 (카플레이 유지). 실차 확인 전입니다.

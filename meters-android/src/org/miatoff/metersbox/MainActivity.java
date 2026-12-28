@@ -311,7 +311,8 @@ public class MainActivity extends Activity implements CollectorService.Listener 
     private void updateUi() {
         if (statusView == null) return;
         statusView.setText("상태: " + status
-                + (bridgeInfo.isEmpty() ? "" : " · " + bridgeInfo));
+                + (bridgeInfo.isEmpty() ? "" : " · " + bridgeInfo)
+                + " · " + CollectorService.raceBoxStatus());
         startButton.setText(running ? "중지" : "시작");
     }
 }
