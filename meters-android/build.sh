@@ -9,7 +9,7 @@ JAVA_HOME="${JAVA_HOME:-$HOME/workspace/build-android/jdk}"
 ANDROID_SDK="${ANDROID_SDK:-$HOME/workspace/build-android/sdk}"
 BT="$ANDROID_SDK/build-tools/29.0.3"
 ANDROID_JAR="$ANDROID_SDK/platforms/android-29/android.jar"
-OUT="${1:-$HOME/workspace/your_files/racelink-v3.0.7.apk}"
+OUT="${1:-$HOME/workspace/your_files/racelink-v3.1.0.apk}"
 WORK=build
 KEYSTORE=debug.keystore
 

@@ -44,6 +44,22 @@ public class BridgeFormatTest {
                             || line.matches("racebox_(connected|age_ms)=-?[0-9]+")
                             || line.matches("LiveSeq=[0-9]+"));
         }
+        // OBD channels (v3.1.0) appear as obd_* before LiveSeq, in table
+        // order, only for channels present; NaN is skipped.
+        java.util.Map<String, Double> obd =
+                new java.util.LinkedHashMap<String, Double>();
+        obd.put("speed", 62.5);
+        obd.put("rpm", 3125.0);
+        obd.put("gear", 3.0);
+        obd.put("gLat", Double.NaN);
+        obd.put("voltage", 14.2);
+        String withObd = TpmsBridge.formatLiveText(
+                new double[4], new boolean[4], new double[4], new boolean[4],
+                9, null, false, -1, obd);
+        eq("obd body", withObd, "racebox_connected=0\nracebox_age_ms=-1\n"
+                + "obd_rpm=3125.0\nobd_speed_kmh=62.50\nobd_gear=3\n"
+                + "obd_voltage_v=14.20\nLiveSeq=9\n");
+
         System.out.println("BridgeFormatTest: " + checks + " checks OK");
     }
 }

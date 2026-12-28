@@ -2,9 +2,10 @@
 
 Signal forwarding only: receives OBDLink MX+ (Bluetooth SPP CAN/OBD) and
 RaceBox Mini (BLE GPS) and serves `http://<box IP>:8765/live.txt` for the
-CMU Race screen. Status screen only — no gauges, no home launcher
-(removed in v3.0; package `org.miatoff.metersbox` kept so it installs
-over meters-box v2.2).
+CMU Race screen, plus the same body pushed over
+`ws://<box IP>:8766/live` (v3.1.0). Status screen only — no gauges, no
+home launcher (removed in v3.0; package `org.miatoff.metersbox` kept so
+it installs over meters-box v2.2).
 
 
 ## Collector design (v1.7)
@@ -144,3 +145,28 @@ the CMU page show ~493 psi — do not reintroduce that.
   (first sample immediate; a sustained jump of 8+ points publishes
   after 60 s, e.g. refuelling) instead of the sloshing raw level.
 - Tests: `tests/FuelLevelGForceTest.java` covers both helpers.
+
+## v3.1.0: WebSocket push + auto-start
+
+- Pure-Java RFC 6455 WebSocket server (`LiveWebSocketServer.java`, no
+  libraries) on `ws://<box IP>:8766/live`. Text frames carry the same
+  `key=value` body as `live.txt`; OBD/CAN channels now appear as
+  `obd_*` lines (`obd_rpm`, `obd_speed_kmh`, `obd_throttle_pct`,
+  `obd_gear`, `obd_steer_deg`, `obd_brake_bar`, `obd_glat`,
+  `obd_glong`, `obd_yaw_dps`, `obd_coolant_c`, `obd_voltage_v`, …)
+  before `LiveSeq`, on both transports — existing Tire/gps/racebox
+  lines and LiveSeq-last are unchanged, and HTTP `:8765/live.txt`
+  stays for the CMU. A fresh snapshot is sent on connect; updates are
+  pushed on every RaceBox sample (25 Hz, the old ~5 Hz live.txt
+  throttle is gone), every OBD flush and every TPMS poll, coalesced
+  to at most 60 pushes/s (latest wins). Multiple clients, ping/pong,
+  close echo, masked client frames enforced. The 전송 card shows the
+  `ws://` address and connected client count.
+- Auto-start toggle on the status screen (SharedPreferences
+  `autoStart`, default ON as app launch already auto-started): ON
+  starts the collector on `BOOT_COMPLETED` (last-used device, else a
+  bonded OBDLink) and on app launch. Android 12+ may refuse the
+  foreground-service start from the boot broadcast; the receiver then
+  falls back to opening the app. Not verified on a real box yet.
+- Tests: `tests/WebSocketServerTest.java` (RFC examples + live session
+  over pipes); `BridgeFormatTest` covers the `obd_*` lines.

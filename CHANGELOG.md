@@ -6,6 +6,23 @@ the tools check the car first and change nothing they do not recognise. The Mete
 other cars with the same head unit (from v1.0.2-rc.2 on), to fit the gauges to them. The installer was built and
 tested on the MX-5; it never looks at the model, only at the firmware and the file hashes.
 
+## v1.0.5-rc.1-ko.28
+
+RaceLink v3.1.0: 웹소켓 전송 추가. 실기기 확인 전입니다.
+
+- 웹소켓 서버 `ws://<기기IP>:8766/live` 추가, 최대 60회/초 push,
+  RaceBox 25Hz GPS 보존. 기존 HTTP `:8765/live.txt` 유지.
+- 부팅/앱 시작 자동 실행 토글(기본 ON).
+- 버튼 아래 문구 "OBD·GPS 수신 → 웹소켓 → Race 화면".
+- v3.0.7 위에 바로 덮어 설치할 수 있습니다.
+
+자산: `racelink-v3.1.0.apk`, `miatoff-stick-ko24.zip` (스틱 ko.24 그대로).
+
+RaceLink v3.1.0: WebSocket forwarding (ws://<ip>:8766/live, up to
+60 pushes/s, 25Hz GPS preserved), auto-start on boot toggle, logic
+caption updated. HTTP live.txt kept. Installs over v3.0.7. Not yet
+verified on a real device. Stick unchanged (ko.24).
+
 ## v1.0.5-rc.1-ko.27
 
 RaceLink v3.0.7: 가로 화면 상태 UI 정리. 실기기 확인 전입니다.

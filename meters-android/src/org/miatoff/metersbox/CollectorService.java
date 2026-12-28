@@ -83,6 +83,10 @@ public class CollectorService extends Service {
     }
 
     public static void start(Context ctx, String address) {
+        if (address != null) {
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putString(KEY_DEVICE_ADDRESS, address).apply();
+        }
         Intent i = new Intent(ctx, CollectorService.class);
         i.setAction(ACTION_START);
         i.putExtra(EXTRA_ADDRESS, address);
@@ -96,8 +100,71 @@ public class CollectorService extends Service {
         ctx.startService(i);
     }
 
+    // ------------------------------------------------------ auto-start (v3.1.0)
+
+    static final String PREFS = "metersbox";
+    private static final String KEY_AUTO_START = "autoStart";
+    private static final String KEY_DEVICE_ADDRESS = "deviceAddress";
+
+    /** Boot / app-launch auto-start toggle; default ON, as app launch
+     *  already auto-started before the toggle existed. */
+    public static boolean autoStartEnabled(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean(KEY_AUTO_START, true);
+    }
+
+    public static void setAutoStartEnabled(Context ctx, boolean enabled) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean(KEY_AUTO_START, enabled).apply();
+    }
+
+    /**
+     * Device to auto-start with: the last one the collector ran with,
+     * else a bonded device whose name contains OBDLINK. Null if none
+     * (or Bluetooth permission is missing, e.g. never granted).
+     */
+    public static String autoStartAddress(Context ctx) {
+        String saved = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_DEVICE_ADDRESS, null);
+        if (saved != null && !saved.isEmpty()) return saved;
+        try {
+            BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+            if (adapter == null) return null;
+            for (BluetoothDevice d : adapter.getBondedDevices()) {
+                String name = d.getName();
+                if (name != null
+                        && name.toUpperCase(Locale.US).contains("OBDLINK")) {
+                    return d.getAddress();
+                }
+            }
+        } catch (SecurityException ignored) {
+            // BLUETOOTH_CONNECT not granted yet; user starts it manually once.
+        }
+        return null;
+    }
+
+    /**
+     * Starts the collector if the toggle is ON and a device is known.
+     * Returns false when the toggle is OFF, no device is known, or the
+     * platform refuses the background foreground-service start (the
+     * boot receiver then falls back to opening the app).
+     */
+    public static boolean startIfAutoStart(Context ctx) {
+        if (!autoStartEnabled(ctx) || isRunning()) return isRunning();
+        String address = autoStartAddress(ctx);
+        if (address == null) return false;
+        try {
+            start(ctx, address);
+            return true;
+        } catch (RuntimeException e) {
+            // ForegroundServiceStartNotAllowedException on Android 12+.
+            return false;
+        }
+    }
+
     private static final UUID SPP = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private static final int HTTP_PORT = 8765;
+    private static final int WS_PORT = 8766;
     private static final int[] TPMS_PIDS = {0x2A05, 0x2A06, 0x2A07, 0x2A08, 0x2A0A, 0x2A0B, 0x2A0C, 0x2A0D};
     private static final int NOTIF_ID = 1;
     private static final String CHANNEL_ID = "collector";
@@ -130,7 +197,10 @@ public class CollectorService extends Service {
     private volatile long raceBoxSampleAt = 0;
     private volatile String raceBoxName = "";
     private volatile String obdName = "";
-    private long raceBoxLiveAt = 0;
+    // WebSocket push server (v3.1.0) alongside the HTTP bridge.
+    private LiveWebSocketServer wsServer;
+    private volatile String httpInfo = "";
+    private volatile String wsInfo = "";
 
     public static String obdDeviceName() {
         CollectorService s = instance;
@@ -156,12 +226,22 @@ public class CollectorService extends Service {
         return "끊김";
     }
 
+    /**
+     * Rebuilds the shared live text (HTTP live.txt and WebSocket payload
+     * are the same key=value body) and pushes it to WebSocket clients.
+     * Called on every RaceBox sample (25 Hz), every OBD flush and every
+     * TPMS poll; the WebSocket server coalesces pushes to <=60/s.
+     */
     private void rebuildLiveText() {
         long age = raceBoxSampleAt == 0 ? -1
                 : System.currentTimeMillis() - raceBoxSampleAt;
+        Map<String, Double> obd = latestValues();
+        if (lastVoltage > 0) obd.put("voltage", lastVoltage);
         liveText = TpmsBridge.formatLiveText(tirePBar, haveTireP, tireTDegC, haveTireT,
                 liveSeq.incrementAndGet(), raceBoxSample,
-                raceBox != null && raceBox.isConnected(), age);
+                raceBox != null && raceBox.isConnected(), age, obd);
+        LiveWebSocketServer ws = wsServer;
+        if (ws != null) ws.broadcast(liveText);
     }
     private ServerSocket httpSocket;
     private Thread httpThread;
@@ -176,7 +256,7 @@ public class CollectorService extends Service {
     public void onCreate() {
         super.onCreate();
         instance = this;
-        prefs = getSharedPreferences("metersbox", MODE_PRIVATE);
+        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         tripEcon = new TripEcon(prefs.getFloat("tripKm", 0), prefs.getFloat("fuelUsedL", 0));
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         if (pm != null) {
@@ -228,7 +308,7 @@ public class CollectorService extends Service {
                 ? new Notification.Builder(this, CHANNEL_ID)
                 : new Notification.Builder(this);
         return b.setContentTitle("RaceLink")
-                .setContentText("OBDLink · RaceBox 수신 → live.txt 전송 중")
+                .setContentText("OBDLink · RaceBox 수신 → live.txt·웹소켓 전송 중")
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentIntent(pi)
                 .setOngoing(true)
@@ -245,16 +325,15 @@ public class CollectorService extends Service {
         running.set(true);
         if (wakeLock != null && !wakeLock.isHeld()) wakeLock.acquire();
         startHttp();
+        startWebSocket();
         raceBox = new RaceBoxClient(this, new RaceBoxClient.Listener() {
             @Override public void onRaceBoxSample(RaceBoxParser.Sample sample, String name) {
                 raceBoxSample = sample;
                 raceBoxSampleAt = System.currentTimeMillis();
                 raceBoxName = name == null ? "" : name;
-                // 25 Hz in, live.txt rebuilt at ~5 Hz (CMU polls every 2 s).
-                if (raceBoxSampleAt - raceBoxLiveAt >= 200) {
-                    raceBoxLiveAt = raceBoxSampleAt;
-                    rebuildLiveText();
-                }
+                // 25 Hz in, rebuilt and pushed per sample (v3.1.0; the
+                // old ~5 Hz throttle starved the WebSocket GPS stream).
+                rebuildLiveText();
             }
             @Override public void onRaceBoxState(boolean connected, String name) {
                 raceBoxName = name == null ? "" : name;
@@ -273,6 +352,7 @@ public class CollectorService extends Service {
     private void stopCollector() {
         running.set(false);
         if (raceBox != null) { raceBox.stop(); raceBox = null; }
+        stopWebSocket();
         stopHttp();
         BluetoothSocket s = activeSocket;
         if (s != null) {
@@ -881,6 +961,8 @@ public class CollectorService extends Service {
         lastFlush = now;
         Listener l = listener;
         if (l != null) l.onValues(snapshot);
+        // OBD/CAN update: refresh the live text and push it (v3.1.0).
+        rebuildLiveText();
     }
 
     // ------------------------------------------------------------------ TPMS bridge HTTP
@@ -891,8 +973,9 @@ public class CollectorService extends Service {
             @Override public void run() {
                 try {
                     httpSocket = new ServerSocket(HTTP_PORT);
-                    bridgeInfo = "브리지 " + localIps() + ":" + HTTP_PORT;
-                    notifyStatus();
+                    httpInfo = "브리지 " + localIps() + ":" + HTTP_PORT
+                            + " live.txt \u2192 CMU";
+                    updateBridgeInfo();
                     while (running.get()) {
                         final Socket client = httpSocket.accept();
                         new Thread(new Runnable() {
@@ -903,8 +986,8 @@ public class CollectorService extends Service {
                     // Port in use (e.g. old bridge app still running): gauges
                     // keep working, only the CMU bridge feed is unavailable.
                     if (running.get()) {
-                        bridgeInfo = "브리지 포트 " + HTTP_PORT + " 사용 중";
-                        notifyStatus();
+                        httpInfo = "브리지 포트 " + HTTP_PORT + " 사용 중";
+                        updateBridgeInfo();
                     }
                 }
             }
@@ -913,11 +996,64 @@ public class CollectorService extends Service {
     }
 
     private void stopHttp() {
-        bridgeInfo = "";
+        httpInfo = "";
+        updateBridgeInfo();
         if (httpSocket != null) {
             try { httpSocket.close(); } catch (IOException ignored) { }
             httpSocket = null;
         }
+    }
+
+    // -------------------------------------------------- WebSocket push (v3.1.0)
+
+    private void startWebSocket() {
+        if (wsServer != null && wsServer.isRunning()) return;
+        LiveWebSocketServer server = new LiveWebSocketServer(WS_PORT,
+                new LiveWebSocketServer.PayloadSupplier() {
+                    @Override public String get() { return liveText; }
+                },
+                new LiveWebSocketServer.Listener() {
+                    @Override public void onClientsChanged(int clients) {
+                        wsInfo = wsAddress() + " · WS 클라이언트 " + clients;
+                        updateBridgeInfo();
+                    }
+                });
+        try {
+            server.start();
+            wsServer = server;
+            wsInfo = wsAddress() + " · WS 클라이언트 0";
+        } catch (IOException e) {
+            // Port in use: HTTP bridge and gauges keep working.
+            wsServer = null;
+            wsInfo = "웹소켓 포트 " + WS_PORT + " 사용 중";
+        }
+        updateBridgeInfo();
+    }
+
+    private void stopWebSocket() {
+        LiveWebSocketServer server = wsServer;
+        wsServer = null;
+        if (server != null) server.stop();
+        wsInfo = "";
+        updateBridgeInfo();
+    }
+
+    private String wsAddress() {
+        List<String> ips = localIpList();
+        return "ws://" + (ips.isEmpty() ? "(IP 없음)" : ips.get(0))
+                + ":" + WS_PORT + "/live";
+    }
+
+    /** Status-screen 전송 card text: HTTP line, then WebSocket line. */
+    private void updateBridgeInfo() {
+        StringBuilder sb = new StringBuilder();
+        if (!httpInfo.isEmpty()) sb.append(httpInfo);
+        if (!wsInfo.isEmpty()) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(wsInfo);
+        }
+        bridgeInfo = sb.toString();
+        notifyStatus();
     }
 
     private void serve(Socket client) {
@@ -945,7 +1081,7 @@ public class CollectorService extends Service {
         }
     }
 
-    private String localIps() {
+    private List<String> localIpList() {
         List<String> ips = new ArrayList<String>();
         try {
             for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
@@ -955,6 +1091,11 @@ public class CollectorService extends Service {
                 }
             }
         } catch (Exception ignored) { }
+        return ips;
+    }
+
+    private String localIps() {
+        List<String> ips = localIpList();
         return ips.isEmpty() ? "(IP 없음)" : ips.toString();
     }
 

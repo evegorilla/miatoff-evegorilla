@@ -15,8 +15,10 @@ import android.view.WindowManager;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.CompoundButton;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
+import android.widget.Switch;
 import android.widget.TextView;
 
 import java.util.ArrayList;
@@ -27,8 +29,9 @@ import java.util.Map;
 /**
  * RaceLink: signal forwarding only. Receives OBDLink MX+ (Bluetooth SPP)
  * and RaceBox Mini (BLE) in CollectorService and serves live.txt on
- * :8765 for the CMU Race screen. No gauges, no home launcher here;
- * this screen is status + start/stop only.
+ * :8765 for the CMU Race screen, plus the same body pushed over a
+ * WebSocket on :8766/live (v3.1.0). No gauges, no home launcher here;
+ * this screen is status + start/stop + auto-start toggle only.
  */
 public class MainActivity extends Activity implements CollectorService.Listener {
     private Spinner deviceSpinner;
@@ -138,7 +141,7 @@ public class MainActivity extends Activity implements CollectorService.Listener 
 
         // Logic note under the button, small print.
         TextView logicNote = new TextView(this);
-        logicNote.setText("OBD·GPS 수신 → live.txt → CMU 전송");
+        logicNote.setText("OBD·GPS 수신 → 웹소켓 → Race 화면");
         logicNote.setTextColor(0xFF8A94AC);
         logicNote.setTextSize(13);
         logicNote.setGravity(Gravity.CENTER);
@@ -150,6 +153,33 @@ public class MainActivity extends Activity implements CollectorService.Listener 
         noteParams.rightMargin = pad;
         right.addView(logicNote, noteParams);
 
+        // Auto-start toggle (v3.1.0): boot + app launch, persisted.
+        Switch autoStartSwitch = new Switch(this);
+        autoStartSwitch.setText("부팅/앱 시작 시 자동 실행");
+        autoStartSwitch.setTextColor(0xFFBEC8DC);
+        autoStartSwitch.setTextSize(15);
+        autoStartSwitch.setGravity(Gravity.CENTER);
+        autoStartSwitch.setChecked(CollectorService.autoStartEnabled(this));
+        autoStartSwitch.setOnCheckedChangeListener(
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(
+                            CompoundButton button, boolean isChecked) {
+                        CollectorService.setAutoStartEnabled(
+                                MainActivity.this, isChecked);
+                        if (isChecked && !CollectorService.isRunning()
+                                && selectedDevice() != null
+                                && hasBluetoothPermission()) {
+                            startCollector();
+                        }
+                    }
+                });
+        LinearLayout.LayoutParams switchParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        switchParams.topMargin = gap;
+        switchParams.gravity = Gravity.CENTER_HORIZONTAL;
+        right.addView(autoStartSwitch, switchParams);
+
         setContentView(root);
 
         CollectorService.setListener(this);
@@ -157,7 +187,8 @@ public class MainActivity extends Activity implements CollectorService.Listener 
         requestPermissions();
         refreshDevices();
         updateUi();
-        if (!running && selectedDevice() != null && hasBluetoothPermission()) startCollector();
+        if (!running && CollectorService.autoStartEnabled(this)
+                && selectedDevice() != null && hasBluetoothPermission()) startCollector();
     }
 
     @Override
@@ -228,7 +259,8 @@ public class MainActivity extends Activity implements CollectorService.Listener 
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         refreshDevices();
         updateUi();
-        if (!CollectorService.isRunning() && selectedDevice() != null
+        if (!CollectorService.isRunning() && CollectorService.autoStartEnabled(this)
+                && selectedDevice() != null
                 && hasBluetoothPermission()) startCollector();
     }
 
@@ -333,8 +365,8 @@ public class MainActivity extends Activity implements CollectorService.Listener 
         obdView.setText(status);
         raceBoxView.setText(CollectorService.raceBoxStatus());
         sendView.setText(bridgeInfo.isEmpty()
-                ? "live.txt \u2192 CMU (:8765 대기)"
-                : bridgeInfo + "  live.txt \u2192 CMU");
+                ? "live.txt \u2192 CMU (:8765 대기)\nws://\u2026:8766/live 대기"
+                : bridgeInfo);
         startButton.setText(running ? "중지" : "시작");
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(running ? 0xFF3A3F4E : 0xFFC8102E);
