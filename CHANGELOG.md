@@ -6,6 +6,26 @@ the tools check the car first and change nothing they do not recognise. The Mete
 other cars with the same head unit (from v1.0.2-rc.2 on), to fit the gauges to them. The installer was built and
 tested on the MX-5; it never looks at the model, only at the firmware and the file hashes.
 
+## v1.0.5-rc.1-ko.27
+
+RaceLink v3.0.7: 가로 화면 상태 UI 정리. 실기기 확인 전입니다.
+
+- 가로 고정, 왼쪽 3칸(OBD : 기기명 / GPS : 기기명 / 전송 : MX-5 ND),
+  오른쪽 시작/중지 토글 버튼과 로직 설명.
+- 트립리셋 버튼 제거. 기기명은 실제 연결 기기명으로 표시됩니다.
+- 핵심 유지: OBDLink MX+ + RaceBox Mini 수신 → `:8765/live.txt` 전송.
+- v3.0.1 위에 바로 덮어 설치할 수 있습니다 (같은 패키지·서명).
+
+자산: `racelink-v3.0.7.apk` (카박스용 앱), `miatoff-stick-ko24.zip`
+(스틱 변경 없음, ko.24 그대로).
+
+RaceLink v3.0.7: landscape status UI. Left three cards
+(OBD : device / GPS : device / Send : MX-5 ND), start/stop toggle on
+the right with a logic caption; trip-reset button removed; device names
+show the actually connected devices. Core unchanged: OBDLink MX+ +
+RaceBox Mini reception forwarded as `:8765/live.txt`. Installs over
+v3.0.1. Not yet verified on a real device. Stick unchanged (ko.24).
+
 ## v1.0.5-rc.1-ko.26
 
 RaceLink v3.0.1: 미터박스 앱을 신호 전달 전용으로 정리했습니다. 실기기 확인 전입니다.

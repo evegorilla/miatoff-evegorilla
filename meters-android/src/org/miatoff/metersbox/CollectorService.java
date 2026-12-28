@@ -129,16 +129,31 @@ public class CollectorService extends Service {
     private volatile RaceBoxParser.Sample raceBoxSample;
     private volatile long raceBoxSampleAt = 0;
     private volatile String raceBoxName = "";
+    private volatile String obdName = "";
     private long raceBoxLiveAt = 0;
+
+    public static String obdDeviceName() {
+        CollectorService s = instance;
+        return s == null || s.obdName == null ? "" : s.obdName;
+    }
+
+    public static String raceBoxDeviceName() {
+        CollectorService s = instance;
+        if (s == null) return "";
+        if (s.raceBoxName != null && !s.raceBoxName.trim().isEmpty()) {
+            return s.raceBoxName.trim();
+        }
+        return s.raceBox == null ? "" : s.raceBox.deviceName();
+    }
 
     public static String raceBoxStatus() {
         CollectorService s = instance;
-        if (s == null || s.raceBox == null) return "RaceBox Mini: 대기";
+        if (s == null || s.raceBox == null) return "대기";
         RaceBoxParser.Sample g = s.raceBoxSample;
         if (s.raceBox.isConnected()) {
-            return "RaceBox Mini 연결됨" + (g != null ? " · 위성 " + g.sats + " · 25Hz" : "");
+            return "연결됨" + (g != null ? " · 위성 " + g.sats + " · 25Hz" : "");
         }
-        return "RaceBox Mini 끊김";
+        return "끊김";
     }
 
     private void rebuildLiveText() {
@@ -221,6 +236,12 @@ public class CollectorService extends Service {
     }
 
     private void startCollector(final BluetoothDevice device) {
+        try {
+            String name = device.getName();
+            obdName = name == null ? "" : name.trim();
+        } catch (SecurityException ignored) {
+            obdName = "";
+        }
         running.set(true);
         if (wakeLock != null && !wakeLock.isHeld()) wakeLock.acquire();
         startHttp();
@@ -228,7 +249,7 @@ public class CollectorService extends Service {
             @Override public void onRaceBoxSample(RaceBoxParser.Sample sample, String name) {
                 raceBoxSample = sample;
                 raceBoxSampleAt = System.currentTimeMillis();
-                raceBoxName = name;
+                raceBoxName = name == null ? "" : name;
                 // 25 Hz in, live.txt rebuilt at ~5 Hz (CMU polls every 2 s).
                 if (raceBoxSampleAt - raceBoxLiveAt >= 200) {
                     raceBoxLiveAt = raceBoxSampleAt;
@@ -236,7 +257,7 @@ public class CollectorService extends Service {
                 }
             }
             @Override public void onRaceBoxState(boolean connected, String name) {
-                raceBoxName = name;
+                raceBoxName = name == null ? "" : name;
                 rebuildLiveText();
                 notifyStatus();
             }

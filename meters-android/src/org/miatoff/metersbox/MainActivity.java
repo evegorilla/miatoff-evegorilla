@@ -3,13 +3,16 @@ package org.miatoff.metersbox;
 import android.app.Activity;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -30,7 +33,11 @@ import java.util.Map;
 public class MainActivity extends Activity implements CollectorService.Listener {
     private Spinner deviceSpinner;
     private Button startButton;
-    private TextView statusView;
+    private TextView obdTitle;
+    private TextView gpsTitle;
+    private TextView obdView;
+    private TextView raceBoxView;
+    private TextView sendView;
     private final List<BluetoothDevice> devices = new ArrayList<BluetoothDevice>();
     private volatile boolean running;
     private String status = "중지됨";
@@ -40,33 +47,80 @@ public class MainActivity extends Activity implements CollectorService.Listener 
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // Landscape only: the box display is wide and short.
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
 
-        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        float density = getResources().getDisplayMetrics().density;
+        int pad = (int) (16 * density);
+        int gap = (int) (12 * density);
+
+        // Landscape: left = three stacked cards (OBD / GPS / 전송)
+        // like the portrait screen, right = one big 시작/중지.
         LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
+        root.setOrientation(LinearLayout.HORIZONTAL);
         root.setBackgroundColor(0xFF101218);
         root.setPadding(pad, pad, pad, pad);
-        root.setGravity(Gravity.CENTER_VERTICAL);
+
+        LinearLayout left = new LinearLayout(this);
+        left.setOrientation(LinearLayout.VERTICAL);
+        root.addView(left, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.MATCH_PARENT, 2f));
 
         TextView title = new TextView(this);
         title.setText("RaceLink");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(40);
-        root.addView(title);
+        title.setTextColor(0xFFFF3C50);
+        title.setTextSize(28);
+        left.addView(title);
 
-        TextView sub = new TextView(this);
-        sub.setText("OBDLink MX+ · RaceBox Mini 수신 → live.txt 전송");
-        sub.setTextColor(0xFFB8C0D0);
-        sub.setTextSize(16);
-        root.addView(sub);
-
+        // Card 1: OBD : <actual device name> (status + device picker)
+        LinearLayout obdCard = card(0xFF5AB4FF, density);
+        obdTitle = cardTitle("OBD : OBDLink MX+");
+        obdCard.addView(obdTitle);
+        obdView = cardBody();
+        obdCard.addView(obdView);
         deviceSpinner = new Spinner(this);
-        root.addView(deviceSpinner);
+        deviceSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> parent, View view,
+                                                 int position, long id) { updateUi(); }
+            @Override public void onNothingSelected(AdapterView<?> parent) { updateUi(); }
+        });
+        LinearLayout.LayoutParams spinnerParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        spinnerParams.topMargin = gap / 2;
+        obdCard.addView(deviceSpinner, spinnerParams);
+        left.addView(obdCard, cardParams(gap));
 
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
+        // Card 2: GPS : <actual device name>
+        LinearLayout raceBoxCard = card(0xFF78FFAA, density);
+        gpsTitle = cardTitle("GPS : RaceBox Mini");
+        raceBoxCard.addView(gpsTitle);
+        raceBoxView = cardBody();
+        raceBoxCard.addView(raceBoxView);
+        left.addView(raceBoxCard, cardParams(gap));
+
+        // Card 3: 전송 (live.txt bridge)
+        LinearLayout sendCard = card(0xFFFFAA5A, density);
+        sendCard.addView(cardTitle("전송 : MX-5 ND"));
+        sendView = cardBody();
+        sendCard.addView(sendView);
+        left.addView(sendCard, cardParams(gap));
+
+        // Right: moderate start/stop toggle, slightly above center;
+        // the logic note under it moves up with the button.
+        LinearLayout right = new LinearLayout(this);
+        right.setOrientation(LinearLayout.VERTICAL);
+        right.setGravity(Gravity.CENTER);
+        right.setPadding(0, 0, 0, (int) (56 * density));
+        LinearLayout.LayoutParams rightParams = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+        rightParams.leftMargin = pad;
+        root.addView(right, rightParams);
+
         startButton = new Button(this);
         startButton.setText("시작");
+        startButton.setTextSize(32);
+        startButton.setTextColor(Color.WHITE);
         startButton.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (CollectorService.isRunning()) {
@@ -76,24 +130,26 @@ public class MainActivity extends Activity implements CollectorService.Listener 
                 }
             }
         });
-        row.addView(startButton);
-        Button resetButton = new Button(this);
-        resetButton.setText("트립리셋 (길게)");
-        resetButton.setOnLongClickListener(new View.OnLongClickListener() {
-            @Override public boolean onLongClick(View v) {
-                if (CollectorService.isRunning()) CollectorService.resetTrip();
-                status = "트립/연비 초기화됨";
-                updateUi();
-                return true;
-            }
-        });
-        row.addView(resetButton);
-        root.addView(row);
+        LinearLayout.LayoutParams startParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, (int) (120 * density));
+        startParams.leftMargin = pad;
+        startParams.rightMargin = pad;
+        right.addView(startButton, startParams);
 
-        statusView = new TextView(this);
-        statusView.setTextColor(Color.WHITE);
-        statusView.setTextSize(18);
-        root.addView(statusView);
+        // Logic note under the button, small print.
+        TextView logicNote = new TextView(this);
+        logicNote.setText("OBD·GPS 수신 → live.txt → CMU 전송");
+        logicNote.setTextColor(0xFF8A94AC);
+        logicNote.setTextSize(13);
+        logicNote.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        noteParams.topMargin = gap;
+        noteParams.leftMargin = pad;
+        noteParams.rightMargin = pad;
+        right.addView(logicNote, noteParams);
+
         setContentView(root);
 
         CollectorService.setListener(this);
@@ -221,11 +277,68 @@ public class MainActivity extends Activity implements CollectorService.Listener 
         updateUi();
     }
 
+    private LinearLayout card(int strokeColor, float density) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        int inner = (int) (14 * density);
+        card.setPadding(inner, inner, inner, inner);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xFF1E2230);
+        bg.setCornerRadius(16 * density);
+        bg.setStroke(Math.max(2, (int) (2 * density)), strokeColor);
+        card.setBackground(bg);
+        return card;
+    }
+
+    private TextView cardTitle(String text) {
+        TextView v = new TextView(this);
+        v.setText(text);
+        v.setTextColor(Color.WHITE);
+        v.setTextSize(20);
+        return v;
+    }
+
+    private TextView cardBody() {
+        TextView v = new TextView(this);
+        v.setTextColor(0xFFBEC8DC);
+        v.setTextSize(16);
+        return v;
+    }
+
+    private LinearLayout.LayoutParams cardParams(int gap) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
+        p.topMargin = gap;
+        return p;
+    }
+
+    private String deviceName(BluetoothDevice device, String fallback) {
+        if (device != null) {
+            try {
+                String name = device.getName();
+                if (name != null && !name.trim().isEmpty()) return name.trim();
+            } catch (SecurityException ignored) { }
+        }
+        return fallback;
+    }
+
     private void updateUi() {
-        if (statusView == null) return;
-        statusView.setText("상태: " + status
-                + (bridgeInfo.isEmpty() ? "" : "\n" + bridgeInfo)
-                + "\n" + CollectorService.raceBoxStatus());
+        if (obdView == null) return;
+        String obdName = CollectorService.obdDeviceName();
+        if (obdName.isEmpty()) obdName = deviceName(selectedDevice(), "OBDLink MX+");
+        obdTitle.setText("OBD : " + obdName);
+        String gpsName = CollectorService.raceBoxDeviceName();
+        gpsTitle.setText("GPS : " + (gpsName.isEmpty() ? "RaceBox Mini" : gpsName));
+        obdView.setText(status);
+        raceBoxView.setText(CollectorService.raceBoxStatus());
+        sendView.setText(bridgeInfo.isEmpty()
+                ? "live.txt \u2192 CMU (:8765 대기)"
+                : bridgeInfo + "  live.txt \u2192 CMU");
         startButton.setText(running ? "중지" : "시작");
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(running ? 0xFF3A3F4E : 0xFFC8102E);
+        bg.setCornerRadius(20 * getResources().getDisplayMetrics().density);
+        startButton.setBackground(bg);
     }
 }
